@@ -16,7 +16,7 @@ development iteration, with real code and tests rather than a mock/scaffold.
 | Kotlin state machine, route filtering, short-trip preservation | automated-tested (initial tests) | 19 checks passed, including missing-GPS and recovery regressions |
 | Durable Android observation/session SQL commits | implemented | WAL/FULL transactions; instrumentation required |
 | Android permissions, visible location service, activity/fallback integration | implemented | Build/device verification in progress |
-| Native local review/manual entry/edit/vehicles/CSV/PDF/JSON restore | implemented | Final APK build and physical interaction checks required |
+| Native local review/manual entry/edit/vehicles/CSV/PDF/JSON restore | implemented | APK build passed; runtime and physical interaction checks pending |
 | Native sign-in, Keystore, opt-in automatic sync and conflicts | implemented; runtime verification pending | Public endpoint configured; credentials omitted; 9 native workflow checks prepared |
 | Backend auth, usernames, one manager, device revocation | automated-tested | 20 checks passed on SQLite and PostgreSQL 16.16; both live roles verified over HTTPS |
 | Backend sync replay/conflicts/tombstones/route identity | automated-tested | Integration tests; long-term retention/compaction planned |
@@ -31,7 +31,7 @@ development iteration, with real code and tests rather than a mock/scaffold.
 | Android APK, lint and checksum | build passed; runtime checks in progress | Debug APK builds; zero lint errors; Android emulator workflows being verified |
 | Android physical reliability, battery and accuracy | blocked | Owner confirmed 0.1.0 installs and opens; 0.1.1 setup and real-drive checks pending |
 | Real iPhone Safari and install behavior | blocked | No physical iPhone session available |
-| Production signing, owner privacy contact and publication | blocked | Debug APK publication approved and complete; release signing/contact and API/PWA deployment remain open |
+| Production signing, owner privacy contact and publication | blocked | Debug APK publication approved and complete; API/PWA pilot is live; production signing/contact remain open |
 
 ## Remaining implementation before full release
 
@@ -50,10 +50,9 @@ development iteration, with real code and tests rather than a mock/scaffold.
 - Broader native migration/instrumentation/lifecycle suites, real route
   replay corpus, broader browser engines/accessibility checks and recovery tests.
 - Security/dependency audit, password reset/email delivery plan, production DB
-  privileges, image digest pinning, backup retention, owner-key restore drill and operational
+  privilege review, image digest pinning, backup retention, owner-key restore drill and operational
   monitoring. No production-readiness claim until these gates are addressed.
 
 Never claim 98% detection, 1–3% measured road-distance error, a battery benchmark,
 force-stop recovery, background browser/iPhone tracking or a production deployment
-without evidence. The approved static APK/QR files and Apps card are the only public-site changes.
-Other services and credentials remain outside this development scope.
+without evidence. The approved APK/QR files, Apps card and Mileage-specific dashboard/API routes are deployed. Existing unrelated site services remain outside this scope.

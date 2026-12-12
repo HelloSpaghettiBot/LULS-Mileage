@@ -2,13 +2,19 @@
   "date": "2026-12-12",
   "owner_authorized": true,
   "apps_url": "https://luls.lol/apps/#luls-mileage",
-  "apk_url": "https://luls.lol/downloads/luls-mileage/LULS-Mileage-0.1.0-b78c0004.apk",
-  "apk_sha256": "b78c00044643323fc51335fcef487318de73165408e3118bf45f7a31b80e211a",
-  "apk_bytes": 38895800,
+  "apk_url": "https://luls.lol/downloads/luls-mileage/LULS-Mileage-latest.apk",
+  "apk_sha256": "29fa67f743ffc35bf2e1de78c61ecacc00de4b1027d7d6500c23bbe2497c91e8",
+  "apk_bytes": 30150776,
   "apk_http_status": 200,
   "qr_http_status": 200,
   "download_checksum_verified": true,
   "nginx_configuration_changed": false,
   "security_pages_changed": false,
-  "physical_install_confirmed": false
+  "physical_install_confirmed": false,
+  "version": "0.1.1",
+  "immutable_apk_url": "https://luls.lol/downloads/luls-mileage/LULS-Mileage-0.1.1-29fa67f7.apk",
+  "upgrade_signing_certificate_matches": true,
+  "previous_version_install_confirmed": true,
+  "github_release": "https://github.com/HelloSpaghettiBot/LULS-Mileage/releases/tag/v0.1.1",
+  "android_runtime_checks": "in progress"
 }

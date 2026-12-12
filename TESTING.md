@@ -69,13 +69,13 @@ as static files; nginx configuration and security pages were not changed.
 HTTPS responses for the APK and QR image are 200. The downloaded APK checksum
 matches the signature-verified build:
 
-`b78c00044643323fc51335fcef487318de73165408e3118bf45f7a31b80e211a`
+`29fa67f743ffc35bf2e1de78c61ecacc00de4b1027d7d6500c23bbe2497c91e8`
 
 - Apps entry: https://luls.lol/apps/#luls-mileage
-- APK: https://luls.lol/downloads/luls-mileage/LULS-Mileage-0.1.0-b78c0004.apk
+- APK: https://luls.lol/downloads/luls-mileage/LULS-Mileage-latest.apk
 - QR image: https://luls.lol/downloads/luls-mileage/download-qr.png
 
-The owner confirmed that 0.1.0 installs and opens. Version 0.1.1 adds a startup
+Version 0.1.1 is published on the Apps page and GitHub as a pilot prerelease; the QR points to the stable latest-APK URL. Its signing certificate matches 0.1.0 for an in-place upgrade. The owner confirmed that 0.1.0 installs and opens. Version 0.1.1 adds a startup
 permission guide in response to their feedback; updated install/setup and real-drive
 results are still pending. Publication is not evidence of physical-device reliability.
 
