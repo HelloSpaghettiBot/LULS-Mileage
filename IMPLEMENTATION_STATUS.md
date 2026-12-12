@@ -29,7 +29,7 @@ development iteration, with real code and tests rather than a mock/scaffold.
 | PostgreSQL development cluster | automated-tested | Disposable loopback-only cluster; stopped after checks |
 | Staging Docker/proxy files, encrypted backup scripts | implemented | Templates only; synthetic encrypted age backup/restore passed; operational setup pending |
 | Android APK, lint and checksum | build passed; runtime checks in progress | Debug APK builds; zero lint errors; Android emulator workflows being verified |
-| Android physical reliability, battery and accuracy | blocked | Owner confirmed 0.1.0 installs and opens; 0.1.1 setup and real-drive checks pending |
+| Android physical reliability, battery and accuracy | blocked | Owner confirmed 0.1.1 install, permissions and login; real-drive checks pending |
 | Real iPhone Safari and install behavior | blocked | No physical iPhone session available |
 | Production signing, owner privacy contact and publication | blocked | Debug APK publication approved and complete; API/PWA pilot is live; production signing/contact remain open |
 

@@ -10,5 +10,5 @@
   "account_credentials_in_source": false,
   "nightly_backups_enabled": false,
   "physical_0_1_0_install_open": "owner confirmed",
-  "physical_0_1_1_setup": "pending"
+  "physical_0_1_1_setup": "owner confirmed install, permissions and Android user login working"
 }

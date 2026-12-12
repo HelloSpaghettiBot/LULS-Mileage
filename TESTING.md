@@ -16,7 +16,7 @@ or checks were run. Existing VPS services were not restarted or repurposed.
 | Native debug APK/lint | Build passed; zero lint errors; runtime workflow checks in progress |
 | Browser production-shell/offline and owner/manager E2E | 2 passed in Chromium; mobile and desktop viewports |
 | Encrypted PostgreSQL backup/restore | Passed with synthetic data and an ephemeral age key; owner operational key not provisioned |
-| Physical Android install/open | Owner confirmed 0.1.0 installs and opens; requested easier startup permissions |
+| Physical Android install/permissions/login | Owner confirmed 0.1.1 installs, permission setup and user login work |
 | Real-drive Android / real iPhone Safari | Not run |
 
 The API/storage tests include exact replay after a lost acknowledgment, immutable
@@ -76,7 +76,7 @@ matches the signature-verified build:
 - QR image: https://luls.lol/downloads/luls-mileage/download-qr.png
 
 Version 0.1.1 is published on the Apps page and GitHub as a pilot prerelease; the QR points to the stable latest-APK URL. Its signing certificate matches 0.1.0 for an in-place upgrade. The owner confirmed that 0.1.0 installs and opens. Version 0.1.1 adds a startup
-permission guide in response to their feedback; updated install/setup and real-drive
+permission guide in response to their feedback; the owner confirmed that the updated APK installs and that permissions and user login work. Real-drive
 results are still pending. Publication is not evidence of physical-device reliability.
 
 ## Live pilot verification

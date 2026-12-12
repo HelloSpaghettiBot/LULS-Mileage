@@ -10,11 +10,13 @@
   "download_checksum_verified": true,
   "nginx_configuration_changed": false,
   "security_pages_changed": false,
-  "physical_install_confirmed": false,
+  "physical_install_confirmed": true,
   "version": "0.1.1",
   "immutable_apk_url": "https://luls.lol/downloads/luls-mileage/LULS-Mileage-0.1.1-29fa67f7.apk",
   "upgrade_signing_certificate_matches": true,
   "previous_version_install_confirmed": true,
   "github_release": "https://github.com/HelloSpaghettiBot/LULS-Mileage/releases/tag/v0.1.1",
-  "android_runtime_checks": "in progress"
+  "android_runtime_checks": "in progress",
+  "physical_startup_permissions": "owner confirmed working",
+  "physical_user_login": "owner confirmed working"
 }
