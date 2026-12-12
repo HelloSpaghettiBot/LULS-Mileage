@@ -3,7 +3,7 @@
 Scope update, December 12, 2026: full product is for **one mileage user plus one
 manager account**. Source is on SURFACE_DATA; all builds and automated checks are
 on the authorized 403 VPS. The approved debug APK and QR code are published on
-https://luls.lol/apps/#luls-mileage. The API/PWA are not installed as live services.
+https://luls.lol/apps/#luls-mileage. The live pilot dashboard/API are deployed at https://luls.lol/mileage/.
 
 Statuses: `planned`, `implemented`, `automated-tested`, `device-tested`, `blocked`,
 `deferred`. An implemented UI is not evidence of physical tracking reliability.
@@ -17,8 +17,8 @@ development iteration, with real code and tests rather than a mock/scaffold.
 | Durable Android observation/session SQL commits | implemented | WAL/FULL transactions; instrumentation required |
 | Android permissions, visible location service, activity/fallback integration | implemented | Build/device verification in progress |
 | Native local review/manual entry/edit/vehicles/CSV/PDF/JSON restore | implemented | Final APK build and physical interaction checks required |
-| Native optional sync, Keystore token, frozen in-flight requests/conflicts | implemented | Real HTTPS staging and device round-trip still required |
-| Backend auth, ownership, one manager, device revocation | automated-tested | 19 API checks passed on SQLite and PostgreSQL 16.16 |
+| Native sign-in, Keystore, opt-in automatic sync and conflicts | implemented; runtime verification pending | Public endpoint configured; credentials omitted; 9 native workflow checks prepared |
+| Backend auth, usernames, one manager, device revocation | automated-tested | 20 checks passed on SQLite and PostgreSQL 16.16; both live roles verified over HTTPS |
 | Backend sync replay/conflicts/tombstones/route identity | automated-tested | Integration tests; long-term retention/compaction planned |
 | Report snapshots, manager sharing/review, CSV/PDF/XLSX/JSON | automated-tested | Authorization, immutability and export checks |
 | Transactional merge/proportional split | automated-tested | Conservation and idempotency; exact GPS split planned |
@@ -47,7 +47,7 @@ development iteration, with real code and tests rather than a mock/scaffold.
   table, separate from employer reimbursement; versioned update/import workflow.
 - Browser backup restore, large-file streaming restore, local permanent
   deletion/retention, app-level location database encryption and per-record erasure.
-- Native deferred sync, migration/instrumentation/lifecycle suites, real route
+- Broader native migration/instrumentation/lifecycle suites, real route
   replay corpus, broader browser engines/accessibility checks and recovery tests.
 - Security/dependency audit, password reset/email delivery plan, production DB
   privileges, image digest pinning, backup retention, owner-key restore drill and operational

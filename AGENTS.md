@@ -11,3 +11,9 @@ Keep IMPLEMENTATION_STATUS.md and TESTING.md honest about unverified behavior.
 The full product is for one mileage user and one linked manager. Managers receive
 only explicitly submitted business-report snapshots, never personal drives,
 private notes, raw routes or recording-device control. Do not expand into a fleet.
+
+Owner-authorized live pilot exception, December 12: Mileage-only nginx includes
+and the new `luls-mileage-db` / `luls-mileage-api` services are installed. Preserve
+all unrelated routes/services. The owner requested public GitHub source and an APK
+release. Never commit the separately supplied live account usernames/passwords,
+server.env, live database, token vault, recovery keys or live-account screenshots.

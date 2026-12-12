@@ -209,3 +209,25 @@ def test_verified_rate_effective_dates_do_not_assume_future_rates(setup):
 
 def test_production_configuration_rejects_insecure_storage():
     with pytest.raises(RuntimeError): create_app(Settings(secret='x' * 64))
+
+
+def test_username_login_and_mounted_cookie_path(setup):
+    app, client, _ = setup
+    from app.main import hash_password
+    from sqlalchemy import select
+    with app.state.sessions() as session:
+        owner = session.scalar(select(M.Account).where(M.Account.role == 'owner'))
+        owner.email = 'sampledriver'; owner.password_hash = hash_password.hash('DemoPwd8')
+        session.commit()
+    response = client.post('/api/v1/auth/login', json={'email':'SampleDriver','password':'DemoPwd8'})
+    assert response.status_code == 200 and response.json()['role'] == 'owner'
+    assert client.post('/api/v1/auth/login', json={'email':'sampledriver','password':'wrong'}).status_code == 401
+    assert client.post('/api/v1/auth/login', json={'email':'sample driver','password':'DemoPwd8'}).status_code == 422
+    cfg = Settings(database_url=app.state.engine.url.render_as_string(hide_password=False), secret='fixture-secret-'*4,
+        secure_cookie=False, development=True, cookie_path='/mileage/api/v1')
+    mounted = create_app(cfg)
+    try:
+        login = TestClient(mounted).post('/api/v1/auth/login', json={'email':'sampledriver','password':'DemoPwd8'})
+        assert login.status_code == 200
+        assert 'Path=/mileage/api/v1' in login.headers['set-cookie']
+    finally: mounted.state.engine.dispose()

@@ -18,10 +18,11 @@ class AndroidWorkflowsTest {
     private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private var scenario: ActivityScenario<MainActivity>? = null
     @Before fun reset() {
-        context.deleteDatabase("mileage.db"); TokenVault(context).clear()
+        AutoSync.disable(context); context.deleteDatabase("mileage.db"); TokenVault(context).clear()
         context.getSharedPreferences("recording-setup", Context.MODE_PRIVATE).edit().clear().putBoolean("completed", true).commit()
     }
     @After fun close() {
+        AutoSync.disable(context)
         context.stopService(android.content.Intent(context, RecorderService::class.java))
         scenario?.close()
         Thread.sleep(750)
@@ -40,6 +41,8 @@ class AndroidWorkflowsTest {
         launch()
         waitFor("Ready to record")
         compose.onNodeWithText("Use manual entry instead").performScrollTo().performClick()
+        compose.onNodeWithText("Username or email").assertExists()
+        compose.onNodeWithText("Not now").performClick()
         waitFor("Your miles. Your record.")
         assertTrue(preferences.getBoolean("completed", false))
         Store(context).use { assertNotEquals("true", it.meta("enabled")) }
@@ -49,8 +52,25 @@ class AndroidWorkflowsTest {
         compose.onNodeWithText("Set up recording").performClick()
         waitFor("Ready to record")
         compose.onNodeWithText("Start automatic recording").performScrollTo().performClick()
+        compose.onNodeWithText("Not now").performClick()
         waitFor("Your miles. Your record.")
         compose.waitUntil(60_000) { Store(context).use { it.meta("enabled") == "true" && it.meta("consent") != null } }
+    }
+
+    @Test fun automaticSyncJobsRequireOptInAndCancelOnDisconnect() {
+        assertFalse(AutoSync.enabled(context))
+        AutoSync.enqueue(context)
+        val scheduler = context.getSystemService(android.app.job.JobScheduler::class.java)
+        assertNull(scheduler.getPendingJob(AutoSync.SEND_JOB))
+        AutoSync.enable(context)
+        try {
+            assertNotNull(scheduler.getPendingJob(AutoSync.SEND_JOB))
+            assertTrue(scheduler.getPendingJob(AutoSync.PERIODIC_JOB)!!.isPersisted)
+            Store(context).use { NativeSync(context, it).disconnect() }
+            assertFalse(AutoSync.enabled(context))
+            assertNull(scheduler.getPendingJob(AutoSync.SEND_JOB))
+            assertNull(scheduler.getPendingJob(AutoSync.PERIODIC_JOB))
+        } finally { AutoSync.disable(context) }
     }
 
     @Test fun manualEntryVehicleClassificationExportAndRecreation() {

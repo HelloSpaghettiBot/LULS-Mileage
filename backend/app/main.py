@@ -32,11 +32,12 @@ class Settings:
     origins: tuple[str, ...] = ('http://127.0.0.1:5173',)
     secure_cookie: bool = True
     development: bool = False
+    cookie_path: str = "/api/v1"
     @classmethod
     def environment(cls):
         return cls(os.getenv('DATABASE_URL', cls.database_url), os.getenv('SESSION_SECRET', ''),
                    os.getenv('BOOTSTRAP_TOKEN', ''), tuple(os.getenv('WEB_ORIGINS', 'http://127.0.0.1:5173').split(',')),
-                   os.getenv('COOKIE_SECURE', 'true') == 'true', os.getenv('ENVIRONMENT') == 'development')
+                   os.getenv('COOKIE_SECURE', 'true') == 'true', os.getenv('ENVIRONMENT') == 'development', os.getenv('COOKIE_PATH', '/api/v1'))
 
 hash_password = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=1)
 def digest(value): return hashlib.sha256(value.encode()).hexdigest()
@@ -146,7 +147,7 @@ def create_app(settings=None):
         session.add(M.Session(token_hash=digest(token), account_id=account.id, csrf=csrf, expires=int(time.time()) + 7 * 86400, device_id=device_id))
         session.commit()
         if not device_id:
-            response.set_cookie('mileage_session', token, secure=cfg.secure_cookie, httponly=True, samesite='strict', max_age=7 * 86400, path='/api/v1')
+            response.set_cookie('mileage_session', token, secure=cfg.secure_cookie, httponly=True, samesite='strict', max_age=7 * 86400, path=cfg.cookie_path)
         return {'id': account.id, 'email': account.email, 'role': account.role, 'csrf': csrf, **({'access_token': token} if device_id else {})}
 
     @app.get('/api/v1/health')
@@ -174,11 +175,11 @@ def create_app(settings=None):
         return {'id': user.id, 'role': user.role}
 
     @app.post('/api/v1/auth/login')
-    def login(data: S.Credentials, response: Response, session: DBSession = Depends(db)):
+    def login(data: S.LoginCredentials, response: Response, session: DBSession = Depends(db)):
         user = session.scalar(select(M.Account).where(M.Account.email == data.email))
         try: hash_password.verify(user.password_hash if user else dummy_password, data.password)
-        except VerificationError: raise HTTPException(401, 'Email or password is incorrect')
-        if not user: raise HTTPException(401, 'Email or password is incorrect')
+        except VerificationError: raise HTTPException(401, 'Username or password is incorrect')
+        if not user: raise HTTPException(401, 'Username or password is incorrect')
         device_id = str(data.device_id) if data.device_id else None
         if device_id:
             if user.role != 'owner': raise HTTPException(403, 'Only the mileage owner may pair a recorder')
@@ -194,7 +195,7 @@ def create_app(settings=None):
 
     @app.post('/api/v1/auth/logout')
     def logout(request: Request, response: Response, account: M.Account = Depends(authenticated), session: DBSession = Depends(db)):
-        session.delete(request.state.login); session.commit(); response.delete_cookie('mileage_session', path='/api/v1'); return {'ok': True}
+        session.delete(request.state.login); session.commit(); response.delete_cookie('mileage_session', path=cfg.cookie_path); return {'ok': True}
 
     @app.post('/api/v1/auth/refresh')
     def refresh(request: Request, response: Response, account: M.Account = Depends(authenticated), session: DBSession = Depends(db)):

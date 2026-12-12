@@ -11,7 +11,8 @@ are outside the manager's access.
 Full Android, web and backend source: [GitHub repository](https://github.com/HelloSpaghettiBot/LULS-Mileage) (private).
 The original assignment is preserved in [docs/PRODUCT_BRIEF.md](docs/PRODUCT_BRIEF.md).
 The owner-approved debug APK is available at [LULS Apps](https://luls.lol/apps/#luls-mileage).
-The API and PWA have not been deployed as live services.
+The live pilot dashboard is [luls.lol/mileage](https://luls.lol/mileage/).
+Use the separately supplied live user/company credentials; none are in this repository.
 
 | Capability | Android 10+ | Browser/PWA |
 |---|---|---|
@@ -19,7 +20,7 @@ The API and PWA have not been deployed as live services.
 | Screen-locked recording | Native foreground service; device testing required | Unsupported |
 | Manual entry, classification, edits, vehicles | Implemented | Implemented |
 | Local offline records | SQLite | IndexedDB + cached app shell |
-| Optional account sync | Explicit Sync now | Launch/focus/reconnection retries |
+| Optional account sync | User sign-in, explicit Sync now, opt-in Android retry jobs | Launch/focus/reconnection retries |
 | CSV/JSON local export | Implemented | Implemented |
 | PDF/XLSX business reports | Offline business PDF; XLSX via browser | Implemented API exports |
 | Manager approval | Via browser | Submitted reports only |

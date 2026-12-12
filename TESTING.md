@@ -7,8 +7,8 @@ or checks were run. Existing VPS services were not restarted or repurposed.
 | Check | Observed result |
 |---|---|
 | Kotlin core unit/replay/calculation suite | 19 passed |
-| API integration suite, SQLite | 19 passed |
-| API integration suite, disposable PostgreSQL 16.16 | 19 passed; cluster stopped afterward |
+| API integration suite, SQLite | 20 passed |
+| API integration suite, disposable PostgreSQL 16.16 | 20 passed; cluster stopped afterward |
 | Browser TypeScript check | Passed |
 | Browser IndexedDB/domain/outbox tests | 13 passed |
 | Browser production build | Passed |
@@ -78,3 +78,14 @@ matches the signature-verified build:
 The owner confirmed that 0.1.0 installs and opens. Version 0.1.1 adds a startup
 permission guide in response to their feedback; updated install/setup and real-drive
 results are still pending. Publication is not evidence of physical-device reliability.
+
+## Live pilot verification
+
+The user and company roles both passed real HTTPS login, secure scoped-cookie,
+identity and logout checks through `/mileage/api/v1`. The company received 403 for
+private trip records. Tests used the live credentials only in process memory;
+their values are absent from source and verification records. The updated API
+suite has 20 passing checks on SQLite and PostgreSQL, including username login,
+existing provisioned-password authentication and the dashboard cookie mount path.
+The updated web unit suite has 13 passing checks and both Chromium E2E workflows
+passed. The `/mileage/` build completed. Android 0.1.1 verification remains in progress.

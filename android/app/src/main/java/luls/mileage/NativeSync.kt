@@ -46,7 +46,7 @@ class TokenVault(context: Context) {
     fun clear() { prefs.edit().clear().commit() }
 }
 
-class NativeSync(context: Context, private val store: Store) {
+class NativeSync(private val context: Context, private val store: Store) {
     companion object { private val syncLock = ReentrantLock() }
     private class ApiFailure(val status: Int, message: String) : Exception(message)
     private val vault = TokenVault(context)
@@ -60,7 +60,7 @@ class NativeSync(context: Context, private val store: Store) {
         try {
             if (body != null) { connection.doOutput = true; connection.outputStream.use { it.write(body.toString().toByteArray()) } }
             val status = connection.responseCode
-            if (status !in 200..299) throw ApiFailure(status, if (status == 401) "Session expired or device revoked. Reconnect to sync; local data is safe." else "Sync request failed ($status). Local records are unchanged.")
+            if (status !in 200..299) throw ApiFailure(status, if (path == "/auth/login" && status == 401) "Username or password is incorrect." else if (status == 401) "Session expired or device revoked. Reconnect to sync; local data is safe." else "Sync request failed ($status). Local records are unchanged.")
             return connection.inputStream.bufferedReader().use { reader ->
                 val text = StringBuilder(); val buffer = CharArray(8192)
                 while (true) { val n = reader.read(buffer); if (n < 0) break; text.append(buffer, 0, n); require(text.length <= 4_194_304) { "Server response exceeds limit" } }
@@ -85,7 +85,7 @@ class NativeSync(context: Context, private val store: Store) {
             store.putMeta("apiUrl", previousUrl ?: "")
             error("This local library is paired to another account. Export and use a separate local library before changing account.")
         }
-        vault.save(login.getString("access_token")); store.putMeta("syncAccount", login.getString("id"))
+        store.putMeta("syncUsername", email.trim()); vault.save(login.getString("access_token")); store.putMeta("syncAccount", login.getString("id"))
         store.putMeta("syncSince", if (uploadExisting) "1970-01-01T00:00:00Z" else store.meta("syncSince") ?: Instant.now().toString())
         store.putMeta("syncStatus", "Connected. Sync explicitly uploads the history you selected and its recorded routes.")
     }
@@ -209,5 +209,5 @@ class NativeSync(context: Context, private val store: Store) {
         }
         store.writableDatabase.delete("meta", "key IN (?,?)", arrayOf(key, "inflight:$resource"))
     }
-    fun disconnect() = syncLock.withLock { vault.clear(); store.putMeta("syncStatus", "Disconnected. Independent local history is retained.") }
+    fun disconnect() = syncLock.withLock { AutoSync.disable(context); vault.clear(); store.putMeta("syncStatus", "Disconnected. Independent local history is retained.") }
 }

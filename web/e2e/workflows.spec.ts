@@ -12,7 +12,7 @@ async function add(page:Page,origin:string,classification='business',notes=''){
 }
 async function login(page:Page,email:string){
   await nav(page,'Settings');await page.getByRole('button',{name:/^Sign in(?: again)?$/}).click();const d=page.getByRole('dialog');
-  await d.getByLabel('Email',{exact:true}).fill(email);await d.getByLabel('Password',{exact:true}).fill(password);await d.getByRole('button',{name:'Sign in',exact:true}).click();await expect(d).not.toBeVisible();
+  await d.getByLabel('Username or email',{exact:true}).fill(email);await d.getByLabel('Password',{exact:true}).fill(password);await d.getByRole('button',{name:'Sign in',exact:true}).click();await expect(d).not.toBeVisible();
 }
 test.beforeAll(async({request})=>{
   const response=await request.post('http://127.0.0.1:8765/api/v1/auth/register',{headers:{'X-Bootstrap-Token':process.env.E2E_BOOTSTRAP!},data:{email:ownerEmail,password}});expect([201,409]).toContain(response.status());

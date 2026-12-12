@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal, Annotated
@@ -18,8 +19,12 @@ class Credentials(Strict):
     @field_validator('email')
     @classmethod
     def email_valid(cls, v):
-        if '@' not in v or any(c.isspace() for c in v): raise ValueError('Enter an email address')
-        return v.casefold().strip()
+        v = v.strip().casefold()
+        if any(c.isspace() for c in v) or ('@' not in v and not re.fullmatch(r'[a-z0-9][a-z0-9_.-]{2,63}', v)): raise ValueError('Enter a username or email address')
+        return v
+
+class LoginCredentials(Credentials):
+    password: str = Field(min_length=1, max_length=256)
 
 class Trip(Strict):
     id: UUID

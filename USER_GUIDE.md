@@ -39,12 +39,20 @@ adding missing drives, vehicles and route points. Existing drives are retained;
 credentials and live recording state are not imported. Import accepts up to 64 MiB
 per file. Keep the original backup until the restored library is verified.
 
-Account sync is optional. Enter an approved HTTPS API URL and the mileage owner's
-credentials. Choose existing-history upload or future-only upload. Passwords are
-not stored; a Keystore-protected token authorizes the device. Tap Sync now. Review
-conflicts explicitly instead of discarding changes. Disconnect removes the local
-sync token but retains independent local history. The manager cannot remotely
-turn on recording or read raw routes.
+Sign in after setup or from Home → Sign in using your mileage user account.
+The server address is already configured. Existing-history upload and automatic
+future-drive/GPS sync are separate, initially unchecked choices. With both off,
+signing in stores only a Keystore-protected device token; use Sync now to send
+new drives when you choose. Existing sync cutoffs are retained on reauthentication.
+With automatic sync enabled, the visible app checks periodically and Android
+schedules network-constrained background retries. Android controls job timing;
+offline changes stay queued. Review conflicts explicitly. The password is not saved.
+
+Open web dashboard goes to https://luls.lol/mileage/. Sign in there to review the
+same synced records, create a business report and explicitly submit it to the
+company. Disconnect removes the device token and cancels sync jobs while retaining
+local history. Sign in again is available in Settings after an expired session.
+The company cannot remotely enable recording or read personal records/raw routes.
 
 ## Browser, including iPhone
 

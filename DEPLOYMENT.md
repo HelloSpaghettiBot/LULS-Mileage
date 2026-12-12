@@ -1,17 +1,39 @@
-# Deployment boundaries and staging
+# Live pilot deployment
 
-The owner authorized using the 403 VPS for builds/checks and backend development.
-No instruction has authorized live installation, DNS, publication, firewall changes
-or edits to existing services. All work so far is in
-`/home/PwrUser/luls-mileage-dev` with project-owned transient build/test processes.
-Do not restart or repurpose the 403 services, websites or retired EO infrastructure.
+The owner explicitly requested live user and company dashboards on December 12,
+2026. The dashboard is at https://luls.lol/mileage/ and the Android API is
+https://luls.lol/mileage/api/v1. The public-site host serves the web build and
+proxies the Mileage API over verified HTTPS to the 403 VPS. No DNS or firewall
+change was needed. Only Mileage-specific nginx includes were added; existing
+routes and network guards were preserved. Configuration backups precede each
+validated nginx reload.
 
-The browser can be served by the public-site VPS while the API/database run on
-the 403 backend VPS. Proposed hostnames are examples, not configured DNS records.
-Serve a frontend-origin `/api` proxy to the backend over an authenticated private
-path or verified HTTPS; Android may use the backend's HTTPS hostname. No database
-port should be exposed publicly. Confirm available resources and reserve capacity
-for existing services before staging installation.
+On the 403 VPS, `/home/PwrUser/luls-mileage-live` contains an independent runtime
+virtual environment, versioned backend release, private configuration and PostgreSQL
+data. `luls-mileage-db.service` and `luls-mileage-api.service` are the new project
+services. PostgreSQL accepts only a private Unix socket, with peer authentication
+and a separate application role. The API binds loopback port 8767. Production
+settings enforce PostgreSQL, HTTPS origins and secure cookies. Cookie scope is
+`/mileage/api/v1`. Sessions and passwords do not appear in access logs.
+
+The owner supplied the two live account credentials separately. They were passed
+to the provisioner through stdin and saved only as Argon2 password hashes in the
+live database. Neither usernames nor passwords belong in source, examples, the
+APK, screenshots committed to Git, release notes or this document. Owner and
+company HTTPS login, cookie path, logout and company denial of private trip access
+were verified. Public owner registration remains disabled after provisioning.
+
+`infra/nginx.live-backend.conf` and `infra/nginx.live-public.conf` reproduce the
+Mileage routes. `scripts/install-live-route.py` backs up, validates and reloads
+those includes. `scripts/deploy-live-vps.py` prepares only the dedicated Mileage
+runtime; `scripts/provision-live-accounts.py` refuses to overwrite existing accounts.
+Review these scripts before any future deployment. The live pilot is not evidence
+of field accuracy, battery performance or completed production hardening.
+
+Nightly backup setup was rejected by automatic approval review because it had
+not been explicitly requested. No operational recovery key, backup service or
+backup timer was created. The synthetic encrypted backup/restore drill passed;
+owner-key provisioning and scheduled live backups remain open.
 
 ## Reviewable staging package
 

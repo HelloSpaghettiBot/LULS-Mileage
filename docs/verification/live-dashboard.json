@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-12",
+  "dashboard_url": "https://luls.lol/mileage/",
+  "api_url": "https://luls.lol/mileage/api/v1",
+  "owner_https_login": "passed",
+  "company_https_login": "passed",
+  "secure_cookie_path": "/mileage/api/v1",
+  "company_private_records_http_status": 403,
+  "database": "private Unix-socket PostgreSQL with separate application role",
+  "account_credentials_in_source": false,
+  "nightly_backups_enabled": false,
+  "physical_0_1_0_install_open": "owner confirmed",
+  "physical_0_1_1_setup": "pending"
+}

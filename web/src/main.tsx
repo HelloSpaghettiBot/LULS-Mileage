@@ -19,7 +19,7 @@ function App(){
   const [records,setRecords]=useState<LocalRecord[]>([]),[reports,setReports]=useState<Report[]>([]),[conflicts,setConflicts]=useState<Conflict[]>([]);
   const [pending,setPending]=useState(0),[status,setStatus]=useState('Local guest mode'),[lastSync,setLastSync]=useState('');
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[editor,setEditor]=useState<{kind:Kind;value:Resource}|null>(null);
-  const [authMode,setAuthMode]=useState(''),[busy,setBusy]=useState(false),[filter,setFilter]=useState('all'),[search,setSearch]=useState('');
+  const [authMode,setAuthMode]=useState(import.meta.env.MODE==='live'?'login':''),[busy,setBusy]=useState(false),[filter,setFilter]=useState('all'),[search,setSearch]=useState('');
   const [from,setFrom]=useState(''),[until,setUntil]=useState(''),[vehicle,setVehicle]=useState(''),[source,setSource]=useState('');
   const [selected,setSelected]=useState<Set<string>>(new Set()),[undo,setUndo]=useState<Trip[]>([]),[preview,setPreview]=useState<Trip[]|null>(null);
   const [settingsTab,setSettingsTab]=useState<Kind|'account'>('account'),[rulePreview,setRulePreview]=useState<{trip:Trip;classification:Classification;reason:string}[]|null>(null);
@@ -28,7 +28,7 @@ function App(){
   function clearAccountView(){setRecords([]);setReports([]);setConflicts([]);setPending(0);setLastSync('');setUndo([]);setSelected(new Set());setPreview(null);setRulePreview(null);setEditor(null);setInvitation('');setError('');setNotice('');}
   const db=useMemo(()=>new MileageDB(identity?.id||'guest',!!identity),[identity?.id]);
   const api=useCallback(async(path:string,init:RequestInit={})=>{
-    const response=await fetch((import.meta.env.VITE_API_URL||'/api/v1')+path,{...init,credentials:'include',headers:{'Content-Type':'application/json','X-CSRF-Token':apiRef.current?.csrf||'',...init.headers}});
+    const response=await fetch((import.meta.env.VITE_API_URL||`${import.meta.env.BASE_URL}api/v1`)+path,{...init,credentials:'include',headers:{'Content-Type':'application/json','X-CSRF-Token':apiRef.current?.csrf||'',...init.headers}});
     if(!response.ok){let message='Request failed';try{const data=await response.json();message=typeof data.detail==='string'?data.detail:JSON.stringify(data.detail);}catch{}throw Object.assign(Error(`${response.status}: ${message}`),{status:response.status});}
     return response.status===204?null:response.json();
   },[]);
@@ -45,7 +45,7 @@ function App(){
       else setStatus('Connected');const currentReports=await api('/reports');if(apiRef.current?.id===identity.id)setReports(currentReports);
     }catch(e){if(apiRef.current?.id===identity.id){setStatus('Offline or sign-in required');setError(e instanceof Error?e.message:String(e));}}finally{syncing.current=false;}
   },[identity,db,api,refresh]);
-  useEffect(()=>{void (async()=>{try{const user=await api('/me');clearAccountView();setIdentity(user);localStorage.setItem('mileage-identity',JSON.stringify(user));}
+  useEffect(()=>{void (async()=>{try{const user=await api('/me');clearAccountView();setIdentity(user);setAuthMode('');localStorage.setItem('mileage-identity',JSON.stringify(user));}
     catch(e){if(!String(e).includes('401:')){const cached=localStorage.getItem('mileage-identity');if(cached){setIdentity(JSON.parse(cached));setStatus('Cached account · offline');}}}finally{setLoading(false);}})();},[api]);
   useEffect(()=>{clearAccountView();const update=()=>void refresh().catch(e=>{if((apiRef.current?.id||'guest')===db.namespace)setError('Local storage unavailable: '+String(e));});update();const timer=setInterval(update,1500);return()=>{clearInterval(timer);db.close();};},[db,refresh]);
   useEffect(()=>{if(!loading)void sync();const online=()=>void sync();window.addEventListener('online',online);window.addEventListener('focus',online);const timer=setInterval(online,30_000);return()=>{window.removeEventListener('online',online);window.removeEventListener('focus',online);clearInterval(timer);};},[sync,loading]);
@@ -57,7 +57,7 @@ function App(){
   const business=filtered.filter(t=>t.classification==='business');
   const classify=async(ts:Trip[],type:Classification)=>{setUndo(ts.map(t=>({...t})));for(const t of ts)await save(db,'trip',{...t,classification:type,provenance:'user'});await refresh();};
   const addTrip=()=>setEditor({kind:'trip',value:{...newTrip(),rate:localStorage.getItem('mileage-rate')||'0'}});
-  const reportDownload=async(id:string,format:string)=>{const response=await fetch((import.meta.env.VITE_API_URL||'/api/v1')+`/reports/${id}/download?format=${format}`,{credentials:'include'});if(!response.ok)throw Error('Download failed');download(`luls-mileage-${id}.${format}`,await response.blob());};
+  const reportDownload=async(id:string,format:string)=>{const response=await fetch((import.meta.env.VITE_API_URL||`${import.meta.env.BASE_URL}api/v1`)+`/reports/${id}/download?format=${format}`,{credentials:'include'});if(!response.ok)throw Error('Download failed');download(`luls-mileage-${id}.${format}`,await response.blob());};
   const logout=async()=>{
     if(pending&&!confirm(`${pending} unsynced changes remain. Export a backup first. Sign out and discard this account's browser cache?`))return;
     try{await api('/auth/logout',{method:'POST'});}catch(e){if((e as {status?:number}).status!==401)throw e;}
@@ -81,7 +81,7 @@ function App(){
   const nav=identity?.role==='manager'?['Reports','Settings']:['Home','Drives','Reports','Vehicles','Settings'];
   const active=nav.includes(screen)?screen:nav[0];
   return <div className="app">
-    <aside className="sidebar"><a className="brand" href="#" onClick={e=>{e.preventDefault();setScreen(nav[0]);}}><img src="/icon.svg" alt=""/><span>LULS<span className="brand-sub">MILEAGE</span></span></a>
+    <aside className="sidebar"><a className="brand" href="#" onClick={e=>{e.preventDefault();setScreen(nav[0]);}}><img src={`${import.meta.env.BASE_URL}icon.svg`} alt=""/><span>LULS<span className="brand-sub">MILEAGE</span></span></a>
       <div className="workspace-label">{identity?.role==='manager'?'MANAGER WORKSPACE':'YOUR PRIVATE LOGBOOK'}</div>
       <nav aria-label="Main navigation">{nav.map(name=><button key={name} className={active===name?'nav active':'nav'} onClick={()=>setScreen(name)}><Icon name={name}/><span>{name}</span>{name==='Drives'&&trips.some(t=>t.classification==='unclassified')&&<small>{trips.filter(t=>t.classification==='unclassified').length}</small>}</button>)}</nav>
       <div className="sidebar-bottom"><span className="privacy-dot"/> No ads. No trip limits.<p>Your records stay yours.</p><button className="text-button" onClick={()=>{setScreen('Settings');setSettingsTab('account');}}>Privacy & account ↗</button></div>
@@ -154,7 +154,7 @@ function Modal({title,children,close}:{title:string;children:React.ReactNode;clo
 }
 function Auth({mode,close,submit}:{mode:string;close:()=>void;submit:(f:Record<string,string>)=>Promise<void>}){
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);return <Modal title={mode==='bootstrap'?'Set up the mileage owner':mode==='invite'?'Create manager account':'Welcome back'} close={close}><form onSubmit={e=>{e.preventDefault();setBusy(true);const f=Object.fromEntries(new FormData(e.currentTarget)) as Record<string,string>;void submit(f).catch(e=>setError(String(e))).finally(()=>setBusy(false));}}>
-    <p>{mode==='bootstrap'?'One mileage user and one invited manager. The server administrator supplies the private bootstrap token.':mode==='invite'?'Your invitation gives access to submitted business reports only.':'Sign in to sync mileage or review submitted reports.'}</p><label>Email<input type="email" name="email" required autoComplete="username"/></label><label>Password<input type="password" name="password" minLength={12} maxLength={256} required autoComplete={mode==='login'?'current-password':'new-password'}/></label>{mode!=='login'&&<label>{mode==='bootstrap'?'Bootstrap token':'Invitation token'}<input name="token" required autoComplete="off"/></label>}{error&&<p role="alert" className="form-error">{error}</p>}<button className="primary" disabled={busy}>{busy?'Please wait…':mode==='login'?'Sign in':'Create account'}</button></form></Modal>;
+    <p>{mode==='bootstrap'?'One mileage user and one invited manager. The server administrator supplies the private bootstrap token.':mode==='invite'?'Your invitation gives access to submitted business reports only.':'Sign in to sync mileage or review submitted reports.'}</p><label>Username or email<input type="text" name="email" required autoComplete="username"/></label><label>Password<input type="password" name="password" minLength={mode==='login'?1:12} maxLength={256} required autoComplete={mode==='login'?'current-password':'new-password'}/></label>{mode!=='login'&&<label>{mode==='bootstrap'?'Bootstrap token':'Invitation token'}<input name="token" required autoComplete="off"/></label>}{error&&<p role="alert" className="form-error">{error}</p>}<button className="primary" disabled={busy}>{busy?'Please wait…':mode==='login'?'Sign in':'Create account'}</button></form></Modal>;
 }
 function TripCard({trip:t,open,classify}:{trip:Trip;open:()=>void;classify:(c:Classification)=>void}){
   const [touch,setTouch]=useState<number|null>(null);return <article className="trip-card" onTouchStart={e=>setTouch(e.touches[0].clientX)} onTouchEnd={e=>{if(touch!==null){const delta=e.changedTouches[0].clientX-touch;if(Math.abs(delta)>90)classify(delta>0?'business':'personal');}setTouch(null);}}>
@@ -207,4 +207,4 @@ function Editor({kind,value,vehicles,close,saveValue,onError,split}:{kind:Kind;v
   </Modal>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);
-if('serviceWorker' in navigator&&import.meta.env.PROD)window.addEventListener('load',()=>{void navigator.serviceWorker.register('/sw.js').catch(()=>{});});
+if('serviceWorker' in navigator&&import.meta.env.PROD)window.addEventListener('load',()=>{void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(()=>{});});

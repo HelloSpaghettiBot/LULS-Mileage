@@ -2,6 +2,9 @@
 
 ## 0.1.1 development — December 12, 2026
 
+- Add Android username/password sign-in and explicitly opt-in dashboard sync.
+- Deploy the user/company HTTPS dashboard with private PostgreSQL on the 403 VPS.
+- Keep live credentials only as server-side password hashes, outside source/APK.
 - Request location on first launch and guide activity, notifications and background access.
 - Offer a single Start automatic recording action and optional manual-only setup.
 - Remember completed setup, recheck permissions after Settings and support denial recovery.

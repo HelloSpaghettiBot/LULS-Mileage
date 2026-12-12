@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
     }
     private val setupPrefs by lazy { getSharedPreferences("recording-setup", MODE_PRIVATE) }
     private var setupVisible by mutableStateOf(false)
+    private var showSignIn by mutableStateOf(false)
     private var permissionRevision by mutableIntStateOf(0)
     private var setupError by mutableStateOf<String?>(null)
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissionRevision++ }
@@ -112,13 +113,19 @@ class MainActivity : ComponentActivity() {
             }
             setupPrefs.edit().putBoolean("completed", true).apply()
             setupVisible = false; setupError = null
+            if (TokenVault(this).get() == null) showSignIn = true
         } catch (e: Exception) { setupError = e.message ?: "Recording could not start." }
+    }
+    private fun openRecordingSetup() {
+        setupPrefs.edit().remove("skip-activity").remove("skip-notifications").remove("skip-background").apply()
+        setupError = null; setupVisible = true; permissionRevision++
     }
     private fun record(action: String) {
         startForegroundService(Intent(this, RecorderService::class.java).setAction(action))
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); store = Store(this)
+        AutoSync.schedule(this); AutoSync.enqueue(this)
         setupVisible = savedInstanceState?.getBoolean("setupVisible") ?: !setupPrefs.getBoolean("completed", false)
         savedInstanceState?.getString("pendingExport")?.let { path ->
             val file = java.io.File(path)
@@ -169,7 +176,8 @@ class MainActivity : ComponentActivity() {
         var reportFrom by remember { mutableStateOf("") }
         var reportThrough by remember { mutableStateOf("") }
         var rate by remember { mutableStateOf(store.meta("rate") ?: "0") }
-        var apiUrl by remember { mutableStateOf(store.meta("apiUrl") ?: "") }
+        var apiUrl by remember { mutableStateOf(store.meta("apiUrl") ?: LiveServer.API) }
+        var connected by remember { mutableStateOf(TokenVault(this).get() != null) }
         var email by remember { mutableStateOf("") }
         var password by remember { mutableStateOf("") }
         var syncStatus by remember { mutableStateOf(store.meta("syncStatus") ?: "Not connected. Recording works fully offline.") }
@@ -188,9 +196,18 @@ class MainActivity : ComponentActivity() {
                     trips = store.trips(); vehicles = store.vehicles(); val s = store.state()
                     phase = s.phase.name; liveDistance = s.distanceM; recorderEnabled = store.meta("enabled") == "true"; health = store.meta("health") ?: "Recording is off. Enable only on your own device."
                     lastFix = store.meta("lastFixUtc")?.toLongOrNull()?.let { Instant.ofEpochMilli(it).toString() } ?: "No reading yet"
-                    syncStatus = store.meta("syncStatus") ?: "Not connected. Recording works fully offline."
+                    syncStatus = store.meta("syncStatus") ?: "Sign in to sync with your dashboard."
+                    connected = TokenVault(this@MainActivity).get() != null
                     syncConflicts = NativeSync(this@MainActivity, store).conflicts()
                 }; delay(1500)
+            }
+        }
+        LaunchedEffect(Unit) {
+            while (true) {
+                if (AutoSync.enabled(this@MainActivity)) withContext(Dispatchers.IO) {
+                    runCatching { NativeSync(this@MainActivity, store).sync() }
+                }
+                delay(30_000)
             }
         }
         val visible = trips.filter { !it.optBoolean("deleted") }
@@ -218,6 +235,14 @@ class MainActivity : ComponentActivity() {
                 when (screen) {
                     "Home" -> {
                         item { Text("Your miles. Your record.", style = MaterialTheme.typography.titleLarge) }
+                        item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(if (connected) "Signed in · ${store.meta("syncUsername") ?: "Your account"}" else "Sign in to your mileage account", style = MaterialTheme.typography.titleLarge)
+                            Text(if (connected) syncStatus else "Save drives to your dashboard and share business reports with your company.")
+                            if (!connected) Button(onClick = { error = null; showSignIn = true }) { Text("Sign in") }
+                            else Button(enabled = !syncBusy, onClick = { syncTask { withContext(Dispatchers.IO) { NativeSync(this@MainActivity, store).sync() } } }) { Text("Sync now") }
+                            TextButton(onClick = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LiveServer.DASHBOARD))) }) { Text("Open web dashboard") }
+                        } } }
+
                         val month = YearMonth.now()
                         val monthTrips = visible.filter { YearMonth.from(Instant.parse(it.getString("started_at")).atZone(ZoneId.systemDefault())) == month }
                         item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(20.dp)) {
@@ -227,7 +252,7 @@ class MainActivity : ComponentActivity() {
                         } } }
                         item { Card { Column(Modifier.padding(16.dp)) { Text("RECORDER · ${phase.replace('_', ' ')}"); Text("%.2f mi in current session".format(liveDistance / 1609.344)); Text(health)
                             if (!recorderEnabled || !granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
-                                Button(onClick = { setupVisible = true }) { Text("Set up recording") }
+                                Button(onClick = { openRecordingSetup() }) { Text("Set up recording") }
                                 Text("A quick setup will help you allow location and start recording.")
                             } else {
                                 if (phase == "PAUSED") Button(onClick = { task { record("RESUME") } }) { Text("Resume") }
@@ -282,7 +307,7 @@ class MainActivity : ComponentActivity() {
                     "Settings" -> {
                         item { Text("Automatic recording", style = MaterialTheme.typography.titleLarge)
                             Text("Location is saved on your phone. Set up permissions and turn on recording in a few steps.")
-                            Button(onClick = { setupVisible = true }) { Text("Set up recording") }
+                            Button(onClick = { openRecordingSetup() }) { Text("Set up recording") }
                             OutlinedButton(onClick = { task { record("DISABLE") } }) { Text("Disable recorder") }
                         }
                         item { Text("Tracking diagnostics", style = MaterialTheme.typography.titleLarge); Text(health); Text("Last received location: $lastFix\nLast persisted state: $phase")
@@ -296,11 +321,12 @@ class MainActivity : ComponentActivity() {
                             Button(onClick = { task { val value = BigDecimal(rate); require(value >= BigDecimal.ZERO && value <= BigDecimal("100") && value.scale() <= 4) { "Enter a rate between 0 and 100 with up to four decimal places." }; store.putMeta("rate", value.toPlainString()) } }) { Text("Save rate") }
                             Text("LULS Mileage 0.1.1 · Local recordings work without an account.")
                         }
-                        item { Text("Optional account synchronization", style = MaterialTheme.typography.titleLarge)
+                        item { Text("Account synchronization", style = MaterialTheme.typography.titleLarge)
+                            Button(onClick = { error = null; showSignIn = true }) { Text(if (connected) "Sign in again" else "Sign in") }
                             Text(syncStatus)
-                            Text("Connect the mileage owner's account. Sync sends the history you select and its GPS routes to your server. Your manager can access only business reports you explicitly submit in the browser. Sync currently runs when you tap Sync now.")
+                            Text("Connect the mileage owner's account. Sync sends the history you select and its GPS routes to your server. Your manager can access only business reports you explicitly submit in the browser. Automatic sync is optional on the sign-in screen. Otherwise, tap Sync now.")
                             OutlinedTextField(apiUrl, { apiUrl = it }, label = { Text("HTTPS API URL ending in /api/v1") }, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(email, { email = it }, label = { Text("Owner email") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(email, { email = it }, label = { Text("Username or email") }, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(password, { password = it }, label = { Text("Password (not saved)") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                             Button(enabled = !syncBusy, onClick = { syncTask { withContext(Dispatchers.IO) { NativeSync(this@MainActivity, store).connect(apiUrl, email, password, true) }; password = "" } }) { Text("Connect · upload existing history") }
                             OutlinedButton(enabled = !syncBusy, onClick = { syncTask { withContext(Dispatchers.IO) { NativeSync(this@MainActivity, store).connect(apiUrl, email, password, false) }; password = "" } }) { Text("Connect · future drives only") }
@@ -319,6 +345,13 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 item { Spacer(Modifier.height(20.dp)) }
+            }
+        }
+        if (showSignIn) SignInDialog(syncBusy, error, { showSignIn = false; error = null }) { username, secret, history, automatic ->
+            syncTask {
+                withContext(Dispatchers.IO) { NativeSync(this@MainActivity, store).connect(LiveServer.API, username, secret, history) }
+                if (automatic) AutoSync.enable(this@MainActivity) else AutoSync.disable(this@MainActivity)
+                connected = true; showSignIn = false; error = null
             }
         }
         backupPreview?.let { data -> AlertDialog(onDismissRequest = { backupPreview = null }, title = { Text("Restore local backup?") }, text = {

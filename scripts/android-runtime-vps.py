@@ -5,6 +5,8 @@ import json, os, secrets, shutil, signal, ssl, subprocess, tempfile, time, urlli
 root = Path.home() / 'luls-mileage-dev'
 source = root / 'source'; tools = root / 'tools'; out = root / 'artifacts'
 sdk = tools / 'android-sdk'
+if (root / 'hold-android').exists(): print('Waiting for the live dashboard deployment before Android verification...', flush=True)
+while (root / 'hold-android').exists(): time.sleep(2)
 env = dict(os.environ, ANDROID_HOME=str(sdk), ANDROID_AVD_HOME=str(tools / 'avd'),
            ANDROID_ADB_SERVER_PORT='5038', ADB_SERVER_SOCKET='tcp:localhost:5038', ANDROID_I_WANT_MY_TCG='yes')
 # Rootless graphics dependencies previously extracted for browser checks.
@@ -117,7 +119,7 @@ with tempfile.TemporaryDirectory(prefix='android-https-', dir=tools) as folder:
                 stdout=test_log, stderr=subprocess.STDOUT, timeout=1800)
         result = (out / 'android-instrumentation.log').read_text()
         print(result, flush=True)
-        assert 'OK (8 tests)' in result, 'Android instrumentation checks failed'
+        assert 'OK (9 tests)' in result, 'Android instrumentation checks failed'
         device('shell', 'am', 'start', '-W', '-n', 'lol.luls.mileage.debug/luls.mileage.MainActivity')
         time.sleep(15)
         with (out / 'android-home.png').open('wb') as screenshot:
@@ -126,9 +128,9 @@ with tempfile.TemporaryDirectory(prefix='android-https-', dir=tools) as folder:
         (out / 'android-runtime-logcat.txt').write_text(logs)
         assert 'FATAL EXCEPTION' not in logs, 'Android runtime crashed; inspect logcat'
         (out / 'android-runtime.json').write_text(json.dumps({'api':29, 'abi':'x86_64', 'hardware_acceleration':False,
-            'instrumentation_passed':8, 'apk_sha256':__import__('hashlib').file_digest((source / 'android/app/build/outputs/apk/debug/app-debug.apk').open('rb'), 'sha256').hexdigest(), 'https_native_sync':'passed', 'first_launch_location_prompt':'passed', 'physical_device':False}, indent=2) + '\n')
+            'instrumentation_passed':9, 'apk_sha256':__import__('hashlib').file_digest((source / 'android/app/build/outputs/apk/debug/app-debug.apk').open('rb'), 'sha256').hexdigest(), 'https_native_sync':'passed', 'first_launch_location_prompt':'passed', 'physical_device':False}, indent=2) + '\n')
         shutil.copy2(out / 'android-runtime-build.log', out / 'android-final.log')
-        print('Android APK installed, launched and passed 8 runtime workflow tests.', flush=True)
+        print('Android APK installed, launched and passed 9 runtime workflow tests.', flush=True)
     finally:
         if emulator and emulator.poll() is None:
             try:

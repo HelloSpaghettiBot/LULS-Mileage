@@ -42,7 +42,7 @@ assert 'All final automated checks passed.' in (out / 'final-pipeline.log').read
 assert 'Encrypted age backup/restore' in (out / 'postgres-final.log').read_text()
 assert 'BUILD SUCCESSFUL' in (out / 'android-runtime-build.log').read_text()
 runtime = json.loads((out / 'android-runtime.json').read_text())
-assert runtime['instrumentation_passed'] == 8
+assert runtime['instrumentation_passed'] == 9
 with apk.open('rb') as stream:
     assert runtime['apk_sha256'] == hashlib.file_digest(stream, 'sha256').hexdigest(), 'Packaged APK differs from the runtime-tested APK'
 
@@ -62,7 +62,7 @@ summary = {'release': '0.1.1-dev', 'date': '2026-12-12', 'build_host': '403 VPS 
            'android_lint_errors': 0, 'android_lint_warnings': [i.get('id') for i in issues if i.get('severity') == 'Warning'],
            'encrypted_postgresql_restore': 'passed with ephemeral test key and synthetic fixtures',
            'android_runtime': runtime, 'physical_devices_tested': [], 'battery_benchmark': None, 'field_accuracy': None,
-           'production_signed': False, 'published': {'debug_apk': True, 'apps_url': 'https://luls.lol/apps/#luls-mileage', 'api': False, 'pwa': False}}
+           'production_signed': False, 'published': {'debug_apk': True, 'apps_url': 'https://luls.lol/apps/#luls-mileage', 'api': True, 'pwa': True, 'dashboard_url': 'https://luls.lol/mileage/'}}
 (out / 'verification.json').write_text(json.dumps(summary, indent=2) + '\n')
 (source / 'docs/verification').mkdir(exist_ok=True)
 (source / 'docs/verification/2026-12-12.json').write_text(json.dumps(summary, indent=2) + '\n')
