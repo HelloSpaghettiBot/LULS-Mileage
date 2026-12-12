@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-12",
+  "owner_authorized": true,
+  "apps_url": "https://luls.lol/apps/#luls-mileage",
+  "apk_url": "https://luls.lol/downloads/luls-mileage/LULS-Mileage-0.1.0-b78c0004.apk",
+  "apk_sha256": "b78c00044643323fc51335fcef487318de73165408e3118bf45f7a31b80e211a",
+  "apk_bytes": 38895800,
+  "apk_http_status": 200,
+  "qr_http_status": 200,
+  "download_checksum_verified": true,
+  "nginx_configuration_changed": false,
+  "security_pages_changed": false,
+  "physical_install_confirmed": false
+}

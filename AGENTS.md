@@ -1,0 +1,13 @@
+# LULS Mileage development
+
+Source lives on mounted SURFACE_DATA, never FILES. Builds and all automated
+checks run only on the owner's 403 VPS, SSH alias `eo-vps`, in
+`/home/PwrUser/luls-mileage-dev`. Do not revive the retired EO project.
+Keep work sequential. Use one CPU core and at most 2500 MiB for project builds.
+Use `systemd-run --user --scope -p CPUQuota=100% -p MemoryMax=2500M`.
+Never modify existing services, production databases, DNS or firewalls.
+Do not deploy or publish without authorization. Android and browser only.
+Keep IMPLEMENTATION_STATUS.md and TESTING.md honest about unverified behavior.
+The full product is for one mileage user and one linked manager. Managers receive
+only explicitly submitted business-report snapshots, never personal drives,
+private notes, raw routes or recording-device control. Do not expand into a fleet.

@@ -1,0 +1,26 @@
+# Changelog
+
+## 0.1.1 development — December 12, 2026
+
+- Request location on first launch and guide activity, notifications and background access.
+- Offer a single Start automatic recording action and optional manual-only setup.
+- Remember completed setup, recheck permissions after Settings and support denial recovery.
+- Keep app data and signing identity during the version-code 2 upgrade.
+
+## 0.1.0 development — December 12, 2026
+
+- Created Android/browser/backend monorepo on SURFACE_DATA with the product brief.
+- Added native tracking engine, durable checkpoints, quality filtering and replay.
+- Added Compose local mileage management, permissions/service and opt-in sync.
+- Implemented owner plus invited manager authorization, offline sync, report
+  snapshots, transactional merge/split and four server report export formats.
+- Added responsive browser/PWA, account-separated offline storage, management,
+  CSV previews, rule previews and explicit manager submission/approval.
+- Added offline Android business PDF/CSV periods, durable pending exports and
+  validated transactional JSON backup restoration with explicit preview.
+- Fixed native concurrent sync, reconnect cutoff and recorder shutdown races.
+- Added Android emulator UI, GPS service, SQLite, Keystore and HTTPS sync tests.
+- Added VPS-only automated suites, initial migration, staging examples and docs.
+- Published the owner-approved debug APK with an Apps card and QR download.
+- This preview has no production API/PWA deployment or release-signing configuration;
+  physical reliability, remaining parity and security/backup gates remain open.

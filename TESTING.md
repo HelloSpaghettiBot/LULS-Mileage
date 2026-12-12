@@ -1,0 +1,80 @@
+# Verification record — December 12, 2026
+
+All builds/tests run on `192.236.168.86`, the owner's 403 VPS, using sequential
+project-owned scopes with `CPUQuota=100%` and `MemoryMax=2500M`. No local builds
+or checks were run. Existing VPS services were not restarted or repurposed.
+
+| Check | Observed result |
+|---|---|
+| Kotlin core unit/replay/calculation suite | 19 passed |
+| API integration suite, SQLite | 19 passed |
+| API integration suite, disposable PostgreSQL 16.16 | 19 passed; cluster stopped afterward |
+| Browser TypeScript check | Passed |
+| Browser IndexedDB/domain/outbox tests | 13 passed |
+| Browser production build | Passed |
+| Alembic initial migration generation, SQLite upgrade/schema comparison | Passed |
+| Native debug APK/lint | Build passed; zero lint errors; runtime workflow checks in progress |
+| Browser production-shell/offline and owner/manager E2E | 2 passed in Chromium; mobile and desktop viewports |
+| Encrypted PostgreSQL backup/restore | Passed with synthetic data and an ephemeral age key; owner operational key not provisioned |
+| Physical Android install/open | Owner confirmed 0.1.0 installs and opens; requested easier startup permissions |
+| Real-drive Android / real iPhone Safari | Not run |
+
+The API/storage tests include exact replay after a lost acknowledgment, immutable
+attempt bodies, version conflicts, user classification precedence, cursor/tombstone
+handling, route UUID collisions, device revocation/session rotation, CSRF/Origin,
+manager access denial, draft-report secrecy, submitted snapshots, formula injection,
+report exports, account deletion and merge/split distance/expense conservation.
+
+The APK compiles and packages with API 36 and compatible pinned Compose libraries.
+Lint reports no errors. Android emulator tests are being run for native UI,
+SQLite persistence, pause privacy, Keystore tokens and HTTPS synchronization.
+A software-only API-29 emulator is used because the VPS has no KVM device.
+No physical-device, battery or road-accuracy result is implied.
+
+The API test client emits one upstream Starlette/httpx deprecation warning; tests
+pass. This does not replace a dependency/security audit. PostgreSQL tests use only
+a dedicated `mileage_test` database in a project-local disposable cluster. The test
+script refuses to clear another PostgreSQL database. No system package or database
+service was installed; downloaded package contents were extracted under project tools.
+
+## Reproduce
+
+Use BUILD.md for environment setup and `scripts/check-vps.sh` inside the required
+scope. `scripts/postgres-test.py` runs API checks against the isolated PostgreSQL
+cluster. `scripts/browser-test.mjs` starts an isolated loopback test API and runs
+Playwright against the built frontend. GPS fixture playback:
+`./gradlew :core:replay -Pfixture=../../contracts/fixtures/synthetic-equator.csv`.
+Only synthetic traces/accounts belong in the repository or test screenshots.
+
+## Release-blocking physical scenarios
+
+Test city/highway driving, slow congestion/lights, fuel/parking/garages, tunnels,
+poor GPS, cycling/walking/passenger/public transport, short/multiple/long drives,
+screen lock, process death, reboot, force-stop, low battery, airplane mode,
+permission revocation, OEM policies, timezones/DST and midnight/year changes.
+Record actual device/build/permission/battery conditions, independently verified
+distance reference and detection denominator. Synthetic replay does not establish
+real road accuracy or detection probability. There is no current battery benchmark.
+
+Test ordinary-tab and Home Screen iPhone Safari, narrow touch layouts, keyboard/
+screen readers/reduced motion, offline first reload, quota/eviction, expiring sessions,
+shared-browser account changes and original APK upgrade signing. Chromium emulation
+alone does not count as physical iPhone or Android testing.
+
+## Public installation candidate
+
+The owner explicitly approved publishing the debug APK, then requested an entry
+on the existing LULS Apps page. The Apps card, APK and QR image were published
+as static files; nginx configuration and security pages were not changed.
+HTTPS responses for the APK and QR image are 200. The downloaded APK checksum
+matches the signature-verified build:
+
+`b78c00044643323fc51335fcef487318de73165408e3118bf45f7a31b80e211a`
+
+- Apps entry: https://luls.lol/apps/#luls-mileage
+- APK: https://luls.lol/downloads/luls-mileage/LULS-Mileage-0.1.0-b78c0004.apk
+- QR image: https://luls.lol/downloads/luls-mileage/download-qr.png
+
+The owner confirmed that 0.1.0 installs and opens. Version 0.1.1 adds a startup
+permission guide in response to their feedback; updated install/setup and real-drive
+results are still pending. Publication is not evidence of physical-device reliability.

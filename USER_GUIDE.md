@@ -1,0 +1,93 @@
+# User guide — preview
+
+## Mileage user on Android
+
+Install the debug APK only as a test build after checking its checksum. Android
+may request approval for installation from that source; follow current OS and
+regional developer-verification requirements. Production signing is not configured.
+The debug package is separate from the future release package.
+
+On first launch, Android asks for location access automatically. Choose Precise
+and allow location while using the app. The setup guide then helps you allow
+physical activity, notifications and optional background location. On Android 11+
+background access is enabled in Android Settings under Location → Allow all the
+time; return to the app afterward. Tap Start automatic recording to begin.
+Use manual entry instead skips recording setup and keeps the rest of the app usable.
+Reopen the guide from Home or Settings → Set up recording at any time.
+
+Check the last GPS reading before relying on coverage. Keep optional battery
+changes under your control. Reopen after reboot; force-stop or revoked permissions
+prevent recording.
+Do not interact with classification or edits while driving.
+
+Automatic candidates become drives after multiple credible observations. Normal
+stops remain in the same trip. Short drives are retained for review. A phone cannot
+guarantee driver-versus-passenger or public-transport identification. Missing GPS
+does not create invented mileage. Use Start manual GPS / Finish when needed, or
+enter a missed trip with a known distance. Pause stops new observations; resume
+starts a new coverage anchor.
+
+Review Home/Drives, choose Business or Personal, and use Undo if needed. Open a drive
+to edit endpoints, dates, purpose, notes, assigned vehicle or corrected meters.
+Original measured distance remains recorded. Keep ordinary commuting distinguishable
+in purpose; classification does not guarantee deductibility. Vehicles can be archived
+without destroying history. Reports exports business CSV or PDF for an optional
+date range using the device timezone. These exclude personal drives, private notes
+and raw coordinates. JSON backup includes all local history and recorded routes;
+protect that file. Restore JSON backup previews a validated version-1 file before
+adding missing drives, vehicles and route points. Existing drives are retained;
+credentials and live recording state are not imported. Import accepts up to 64 MiB
+per file. Keep the original backup until the restored library is verified.
+
+Account sync is optional. Enter an approved HTTPS API URL and the mileage owner's
+credentials. Choose existing-history upload or future-only upload. Passwords are
+not stored; a Keystore-protected token authorizes the device. Tap Sync now. Review
+conflicts explicitly instead of discarding changes. Disconnect removes the local
+sync token but retains independent local history. The manager cannot remotely
+turn on recording or read raw routes.
+
+## Browser, including iPhone
+
+Open the HTTPS browser app in an ordinary tab. Installation is optional. On iPhone,
+Safari's Share menu may offer Add to Home Screen. This is a browser application,
+not a native iOS app. **It cannot automatically record drives in the background or
+reliably record GPS with the screen locked.** Manual entry is available; optional
+foreground web GPS recording has not been built in this preview.
+
+Guest mode supports local manual records without an account. Browser storage may
+be cleared or evicted; export backups. Sign in as the mileage user for server sync.
+Guest history remains separate; it is not silently uploaded. The review queue has
+Business/Personal buttons and right/left swipe classification. Undo restores the
+previous decision. Drives supports date/classification/vehicle/source/search filters,
+selection and manual entry. Server-connected adjacent trips can be merged. Split
+currently divides mileage proportionally and marks both child records as estimates.
+
+CSV import requires `started_at` (ISO timestamp with offset) and `distance_m`.
+Optional columns include origin, destination, classification, purpose and rate.
+Review the preview and confirm. Duplicate identities are skipped. Export this view
+uses the active filters. Export/backup files are plaintext. Cached local data may
+be incomplete relative to the whole server account; account export requires online
+access. Offline edits remain queued and retry when connected.
+
+Named locations use manual coordinates/labels. Work schedules support weekday/time,
+timezone and overnight ranges. Route rules match endpoint labels with deterministic
+priority. Enable, preview and explicitly apply matching unclassified drives. Holiday,
+vacation, breaks, automatic learned suggestions and geofence-based rules remain planned.
+
+## One manager account
+
+The mileage user creates a private one-day invitation in Settings. Share it directly
+with the intended manager; the app does not send email. The manager accepts it and
+chooses an email/password. Only one manager can be created for this instance.
+
+The mileage user filters business drives in Reports, creates a snapshot, checks it,
+and chooses Submit to manager. The confirmation lists the types of information
+being shared. The manager sees submitted snapshots and can download CSV, JSON, PDF
+or XLSX, approve, or return for correction with a note. Personal/unclassified trips,
+raw GPS routes, private notes, draft reports and recording-device details are not
+available to the manager. A rejected report is corrected by creating a new snapshot;
+submitted history is not silently rewritten.
+
+Sign-out clears that account's browser cache after handling unsynced changes. Server
+account export/deletion is in Settings; deleting the mileage owner also revokes the
+linked manager and devices, while independent Android history remains on the phone.

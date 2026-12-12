@@ -1,0 +1,15 @@
+{
+  "repository": "HelloSpaghettiBot/LULS-Mileage",
+  "url": "https://github.com/HelloSpaghettiBot/LULS-Mileage",
+  "private": true,
+  "source_components": [
+    "android",
+    "web",
+    "backend",
+    "contracts",
+    "infra",
+    "scripts",
+    "docs"
+  ],
+  "source_delivery": "Full Android, web, backend, contracts, infrastructure, scripts and documentation included"
+}
