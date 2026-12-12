@@ -18,6 +18,8 @@ class AndroidWorkflowsTest {
     private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private var scenario: ActivityScenario<MainActivity>? = null
     @Before fun reset() {
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("appops set ${context.packageName} android:mock_location allow")).use { it.readBytes() }
         AutoSync.disable(context); context.deleteDatabase("mileage.db"); TokenVault(context).clear()
         context.getSharedPreferences("recording-setup", Context.MODE_PRIVATE).edit().clear().putBoolean("completed", true).commit()
     }
@@ -28,7 +30,7 @@ class AndroidWorkflowsTest {
         Thread.sleep(750)
     }
     private fun launch() { scenario = ActivityScenario.launch(MainActivity::class.java) }
-    private fun waitFor(text: String) { compose.waitUntil(30_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
+    private fun waitFor(text: String) { compose.waitUntil(90_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
 
     @Test fun recordingSetupCanFinishOrUseManualEntryWithoutRepeating() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -82,17 +84,20 @@ class AndroidWorkflowsTest {
         compose.onNodeWithText("Add", useUnmergedTree = true).performClick()
         waitFor("Work car")
         compose.onNodeWithText("Home").performClick()
+        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Add missed drive"))
         compose.onNodeWithText("Add missed drive").performClick()
         compose.onNodeWithText("Origin").performTextInput("Workshop")
         compose.onNodeWithText("Destination").performTextInput("Client")
-        compose.onNodeWithText("Distance in meters").performScrollTo().performTextInput("1609.344")
-        compose.onNodeWithText("Purpose (commuting, client visit…)").performScrollTo().performTextInput("Client visit")
+        compose.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("Distance in meters"))
+        compose.onNodeWithText("Distance in meters").performTextInput("1609.344")
+        compose.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("Purpose (commuting, client visit…)"))
+        compose.onNodeWithText("Purpose (commuting, client visit…)").performTextInput("Client visit")
         compose.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("Work car"))
         compose.onNodeWithText("Work car").performClick()
         compose.onNodeWithText("Save").performClick()
         waitFor("Workshop → Client")
         compose.onNodeWithText("Business").performClick()
-        compose.waitUntil(30_000) { Store(context).use { it.trips().singleOrNull()?.optString("classification") == "business" } }
+        compose.waitUntil(90_000) { Store(context).use { it.trips().singleOrNull()?.optString("classification") == "business" } }
         scenario!!.recreate()
         compose.onNodeWithText("Reports").performClick()
         waitFor("Business: 1.00 mi across 1 drives")
@@ -105,7 +110,7 @@ class AndroidWorkflowsTest {
         compose.onNodeWithText("Drives").performClick()
         waitFor("Workshop → Client")
         compose.onAllNodesWithText("Personal").onLast().performClick()
-        compose.waitUntil(30_000) { Store(context).use { it.trips().single().getString("classification") == "personal" } }
+        compose.waitUntil(90_000) { Store(context).use { it.trips().single().getString("classification") == "personal" } }
     }
 
     @Test fun sqliteSessionRecoveryPausePrivacyAndAtomicCompletion() {

@@ -8,7 +8,7 @@ are outside the manager's access.
 
 **Development preview, not a production release.** See
 [implementation status](IMPLEMENTATION_STATUS.md) and [actual verification](TESTING.md).
-Full Android, web and backend source: [GitHub repository](https://github.com/HelloSpaghettiBot/LULS-Mileage) (private).
+Full Android, web and backend source: [GitHub repository](https://github.com/HelloSpaghettiBot/LULS-Mileage).
 The original assignment is preserved in [docs/PRODUCT_BRIEF.md](docs/PRODUCT_BRIEF.md).
 The owner-approved debug APK is available at [LULS Apps](https://luls.lol/apps/#luls-mileage).
 The live pilot dashboard is [luls.lol/mileage](https://luls.lol/mileage/).

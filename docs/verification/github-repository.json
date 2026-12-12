@@ -1,7 +1,7 @@
 {
   "repository": "HelloSpaghettiBot/LULS-Mileage",
   "url": "https://github.com/HelloSpaghettiBot/LULS-Mileage",
-  "private": true,
+  "private": false,
   "source_components": [
     "android",
     "web",
