@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {MileageDB,save,synchronize,resolve,type Conflict} from './storage';
 import {type Resource,type LocalRecord,type Kind,type Trip,type Classification,newTrip,distance,distanceDecimal,miles,localDateKey,reimbursementMinor,tripsCSV,importCSV,decimal,scheduleMatches} from './domain';
 import './style.css';
+import {RoutePlanner,TripRoute} from './maps';
 
 type Identity={id:string;email:string;role:'owner'|'manager';csrf:string};
 type Report={id:string;title:string;created_at:string;status:string;review_note:string;snapshot:{distance_m:string;total_minor:number;rows:Resource[]}};
@@ -15,6 +16,7 @@ function Icon({name}:{name:string}){
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]||paths.Drives}/></svg>;
 }
 function App(){
+  const [planner,setPlanner]=useState(false);
   const [identity,setIdentity]=useState<Identity|null>(null),[loading,setLoading]=useState(true),[screen,setScreen]=useState('Home');
   const [records,setRecords]=useState<LocalRecord[]>([]),[reports,setReports]=useState<Report[]>([]),[conflicts,setConflicts]=useState<Conflict[]>([]);
   const [pending,setPending]=useState(0),[status,setStatus]=useState('Local guest mode'),[lastSync,setLastSync]=useState('');
@@ -25,7 +27,7 @@ function App(){
   const [settingsTab,setSettingsTab]=useState<Kind|'account'>('account'),[rulePreview,setRulePreview]=useState<{trip:Trip;classification:Classification;reason:string}[]|null>(null);
   const [invitation,setInvitation]=useState(''),[dark,setDark]=useState(localStorage.getItem('mileage-theme')==='dark');
   const apiRef=useRef<Identity|null>(identity);apiRef.current=identity;const syncing=useRef(false);
-  function clearAccountView(){setRecords([]);setReports([]);setConflicts([]);setPending(0);setLastSync('');setUndo([]);setSelected(new Set());setPreview(null);setRulePreview(null);setEditor(null);setInvitation('');setError('');setNotice('');}
+  function clearAccountView(){setPlanner(false);setRecords([]);setReports([]);setConflicts([]);setPending(0);setLastSync('');setUndo([]);setSelected(new Set());setPreview(null);setRulePreview(null);setEditor(null);setInvitation('');setError('');setNotice('');}
   const db=useMemo(()=>new MileageDB(identity?.id||'guest',!!identity),[identity?.id]);
   const api=useCallback(async(path:string,init:RequestInit={})=>{
     const response=await fetch((import.meta.env.VITE_API_URL||`${import.meta.env.BASE_URL}api/v1`)+path,{...init,credentials:'include',headers:{'Content-Type':'application/json','X-CSRF-Token':apiRef.current?.csrf||'',...init.headers}});
@@ -61,7 +63,7 @@ function App(){
   const logout=async()=>{
     if(pending&&!confirm(`${pending} unsynced changes remain. Export a backup first. Sign out and discard this account's browser cache?`))return;
     try{await api('/auth/logout',{method:'POST'});}catch(e){if((e as {status?:number}).status!==401)throw e;}
-    await db.delete();localStorage.removeItem('mileage-identity');localStorage.removeItem('mileage-rate');clearAccountView();apiRef.current=null;setIdentity(null);setStatus('Local guest mode');setScreen('Home');
+    await db.delete();localStorage.removeItem('mileage-identity');localStorage.removeItem('mileage-rate');clearAccountView();apiRef.current=null;setIdentity(null);setPlanner(false);setStatus('Local guest mode');setScreen('Home');
   };
   const merge=async()=>{await sync();const rows=await db.records.bulkGet([...selected].map(id=>'trip:'+id));
     if(rows.some(r=>!r)||await db.outbox.count())throw Error('Resolve pending changes before merging.');
@@ -87,7 +89,7 @@ function App(){
       <div className="sidebar-bottom"><span className="privacy-dot"/> No ads. No trip limits.<p>Your records stay yours.</p><button className="text-button" onClick={()=>{setScreen('Settings');setSettingsTab('account');}}>Privacy & account ↗</button></div>
     </aside>
     <main><header className="topbar"><span>{identity?.role==='manager'?'Business report review':'Personal mileage workspace'}</span><div><span className="sync-dot"/><span className="sync-status" role="status">{status}</span><button className="avatar" onClick={()=>{setScreen('Settings');setSettingsTab('account');}} aria-label="Account settings">{identity?identity.email[0].toUpperCase():'G'}</button></div></header>
-      <div className="page"><div className="page-heading"><div><p className="eyebrow">{new Date().toLocaleDateString(undefined,{month:'long',year:'numeric'})}</p><h1>{active==='Home'?'Every mile, accounted for.':active==='Reports'&&identity?.role==='manager'?'Submitted reports':active}</h1><p className="muted">{active==='Home'?'A clear view of where you’ve been and what comes next.':active==='Drives'?'Review, organize and correct your drive history.':active==='Reports'?'Clear records. Consistent calculations. Explicit sharing.':active==='Vehicles'?'One logbook for every vehicle you use.':'Make this workspace your own.'}</p></div>{identity?.role!=='manager'&&<button className="primary" onClick={addTrip}>＋ Add drive</button>}</div>
+      <div className="page"><div className="page-heading"><div><p className="eyebrow">{new Date().toLocaleDateString(undefined,{month:'long',year:'numeric'})}</p><h1>{active==='Home'?'Every mile, accounted for.':active==='Reports'&&identity?.role==='manager'?'Submitted reports':active}</h1><p className="muted">{active==='Home'?'A clear view of where you’ve been and what comes next.':active==='Drives'?'Review, organize and correct your drive history.':active==='Reports'?'Clear records. Consistent calculations. Explicit sharing.':active==='Vehicles'?'One logbook for every vehicle you use.':'Make this workspace your own.'}</p></div>{identity?.role!=='manager'&&<div className="actions"><button className="secondary" onClick={()=>{if(!identity){setAuthMode('login');setNotice('Sign in to calculate road mileage. Manual entries work offline.');}else setPlanner(true);}}>Calculate road mileage</button><button className="primary" onClick={addTrip}>＋ Add drive</button></div>}</div>
         {error&&<div role="alert" className="alert error">{error}<button aria-label="Dismiss error" onClick={()=>setError('')}>×</button></div>}
         {notice&&<div role="status" className="alert">{notice}<button aria-label="Dismiss message" onClick={()=>setNotice('')}>×</button></div>}
         {undo.length>0&&<div className="alert">Updated {undo.length} drive{undo.length!==1?'s':''}. <button onClick={()=>void action(async()=>{for(const t of undo)await save(db,'trip',t);setUndo([]);await refresh();})}>Undo</button><button aria-label="Dismiss undo" onClick={()=>setUndo([])}>×</button></div>}
@@ -136,7 +138,8 @@ function App(){
         <footer><span>LULS Mileage · Private by choice.</span><span>{identity?.role==='manager'?'Submitted business reports only':`${records.filter(r=>r.kind==='trip').length} local records available`} · v0.1.0</span></footer>
       </div>
     </main>
-    {editor&&<Editor kind={editor.kind} value={editor.value} vehicles={vehicles} close={()=>setEditor(null)} saveValue={async payload=>{await save(db,editor.kind,payload);setEditor(null);await refresh();}} onError={setError} split={identity&&editor.kind==='trip'?async(fraction:string)=>{await sync();if(await db.outbox.count())throw Error('Resolve pending changes before splitting.');const row=await db.records.get('trip:'+editor.value.id);await api(`/trips/${editor.value.id}/split`,{method:'POST',body:JSON.stringify({operation_id:crypto.randomUUID(),revision:row?.revision,fraction})});setEditor(null);await sync();}:undefined}/>}
+    {planner&&identity?.role==='owner'&&<Modal title="Calculate road mileage" close={()=>setPlanner(false)}><RoutePlanner api={api} vehicles={vehicles} rate={localStorage.getItem('mileage-rate')||'0'} close={()=>setPlanner(false)} save={async trip=>{await save(db,'trip',trip);setPlanner(false);await refresh();setNotice('Estimated drive saved. It will sync with your account.');}}/></Modal>}
+    {editor&&<Editor kind={editor.kind} value={editor.value} vehicles={vehicles} routeApi={identity?.role==='owner'?api:undefined} close={()=>setEditor(null)} saveValue={async payload=>{await save(db,editor.kind,payload);setEditor(null);await refresh();}} onError={setError} split={identity&&editor.kind==='trip'?async(fraction:string)=>{await sync();if(await db.outbox.count())throw Error('Resolve pending changes before splitting.');const row=await db.records.get('trip:'+editor.value.id);await api(`/trips/${editor.value.id}/split`,{method:'POST',body:JSON.stringify({operation_id:crypto.randomUUID(),revision:row?.revision,fraction})});setEditor(null);await sync();}:undefined}/>}
     {authMode&&<Auth mode={authMode} close={()=>setAuthMode('')} submit={async(form)=>{
       const path=authMode==='bootstrap'?'/auth/register':authMode==='invite'?'/auth/accept-invite':'/auth/login';const payload={email:form.email,password:form.password,...(authMode==='invite'?{token:form.token}:{})};
       const result=await api(path,{method:'POST',headers:authMode==='bootstrap'?{'X-Bootstrap-Token':form.token}:{},body:JSON.stringify(payload)});
@@ -162,7 +165,7 @@ function TripCard({trip:t,open,classify}:{trip:Trip;open:()=>void;classify:(c:Cl
     <div className="trip-actions"><span className={'badge '+t.classification}>{t.classification}</span><button className="classify business-button" aria-label={`Classify ${t.origin||'drive'} as business`} onClick={()=>classify('business')}>Business <span>↗</span></button><button className="classify personal-button" aria-label={`Classify ${t.origin||'drive'} as personal`} onClick={()=>classify('personal')}>Personal <span>↙</span></button></div>
   </article>;
 }
-function Editor({kind,value,vehicles,close,saveValue,onError,split}:{kind:Kind;value:Resource;vehicles:Resource[];close:()=>void;saveValue:(v:Resource)=>Promise<void>;onError:(s:string)=>void;split?:((fraction:string)=>Promise<void>)|null}){
+function Editor({kind,value,vehicles,routeApi,close,saveValue,onError,split}:{kind:Kind;value:Resource;vehicles:Resource[];routeApi?:import('./storage').Api;close:()=>void;saveValue:(v:Resource)=>Promise<void>;onError:(s:string)=>void;split?:((fraction:string)=>Promise<void>)|null}){
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),[fraction,setFraction]=useState('0.5');
   const field=(name:string,label:string,type='text',defaultValue?:string)=> <label key={name}>{label}<input name={name} type={type} defaultValue={defaultValue??String(value[name]??'')} step={type==='number'?'any':type==='datetime-local'?'1':undefined} required={['name','started_at','ended_at','distance_m'].includes(name)}/></label>;
   const submit=async(e:FormEvent<HTMLFormElement>)=>{
@@ -203,6 +206,7 @@ function Editor({kind,value,vehicles,close,saveValue,onError,split}:{kind:Kind;v
     {kind==='rule'&&<>{field('origin','Origin label (exact match)')}{field('destination','Destination label (exact match)')}{field('priority','Priority (lower wins)','number')}</>}
     {(kind==='rule'||kind==='schedule')&&<><label>Classification<select name="classification" defaultValue={String(value.classification)}><option>business</option><option>personal</option></select></label><label className="checkbox"><input type="checkbox" name="enabled" defaultChecked={!!value.enabled}/> Enable for preview</label></>}
   </>}</div>{error&&<p role="alert" className="form-error">{error}</p>}<div className="actions"><button className="primary" disabled={busy}>Save {kind}</button><button type="button" className="secondary" onClick={close}>Cancel</button>{!value.deleted&&<button type="button" className="text-button danger-text" onClick={()=>{if(confirm('Move this record to deleted?'))void saveValue({...value,deleted:true}).catch(e=>setError(String(e)));}}>Delete</button>}</div></form>
+    {kind==='trip'&&(routeApi||!!value.planned_route)&&<TripRoute key={value.id} trip={value} api={routeApi||(()=>Promise.reject(Error('Sign in to load a recorded route.')))}/>}
     {split&&<details><summary>Split this trip</summary><p>This version splits mileage proportionally and labels both child records as estimates. Raw observations remain with the original trip.</p><label>First portion (0–1)<input value={fraction} onChange={e=>setFraction(e.target.value)} type="number" min="0.000001" max="0.999999" step="0.000001"/></label><button className="secondary" onClick={()=>{if(Number(fraction)<=0||Number(fraction)>=1){setError('Enter a fraction between 0 and 1.');return;}void split(fraction).catch(e=>{setError(String(e));onError(String(e));});}}>Split with estimate label</button></details>}
   </Modal>;
 }

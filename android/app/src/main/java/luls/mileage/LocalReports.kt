@@ -40,7 +40,7 @@ object LocalReports {
                 text(trip.getString("started_at").take(16).replace('T', ' '))
                 text(miles(trip), 420f); text(money(minor(trip)), 490f)
                 y += 15; text((trip.optString("origin").ifBlank { "Recorded start" } + " → " + trip.optString("destination").ifBlank { "Recorded end" }).take(82))
-                y += 15; text(trip.optString("purpose").take(82).ifBlank { "No purpose entered" })
+                y += 15; text(((if (trip.optString("source") == "estimated") "[Estimate] " else "") + (if (trip.optJSONObject("planned_route")?.optBoolean("round_trip") == true) "[Round trip] " else "") + trip.optString("purpose").ifBlank { "No purpose entered" }).take(82))
                 y += 18
             }
             if (y > 735f) nextPage()

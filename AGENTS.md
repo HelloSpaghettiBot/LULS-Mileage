@@ -17,3 +17,7 @@ and the new `luls-mileage-db` / `luls-mileage-api` services are installed. Prese
 all unrelated routes/services. The owner requested public GitHub source and an APK
 release. Never commit the separately supplied live account usernames/passwords,
 server.env, live database, token vault, recovery keys or live-account screenshots.
+
+Owner update, December 12 (map release): stop VPS automated tests and publish after
+building; the owner will test the APK. Do not start further test suites without a
+new owner request. Keep Android/web builds on 403 with the same resource limits.

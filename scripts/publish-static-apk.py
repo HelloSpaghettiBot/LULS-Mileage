@@ -25,7 +25,7 @@ card=f"""    <article id="luls-mileage" class="catalog-card app-feature" aria-la
         <div class="app-badges"><span>Android 10+</span><span>v{a.version} · Test build</span></div>
         <h2 id="mileage-title">LULS Mileage</h2>
         <p class="feature-lead">Your drives, your dashboard, your business reports.</p>
-        <p>Record drives automatically or manually, classify mileage, manage vehicles and export reports. Guided permission setup and user sign-in connect your phone to your web dashboard. Choose whether to sync existing history or enable automatic future-drive sync. Company access is limited to business reports you submit.</p>
+        <p>Record drives automatically or manually, view routes on OpenStreetMap, or calculate driving mileage from leaving and destination places with a round-trip option. Guided permissions and user sign-in connect your phone to your web dashboard. Choose whether to sync existing history or enable automatic future-drive sync. Company access is limited to business reports you submit.</p>
         <div class="catalog-actions">
           <a class="catalog-button" href="/downloads/luls-mileage/LULS-Mileage-latest.apk" download="LULS-Mileage-{a.version}-debug.apk">Download Android APK ↓</a>
           <a class="catalog-button secondary" href="/mileage/">Open web dashboard →</a>

@@ -187,12 +187,12 @@ class Store(context: Context) : SQLiteOpenHelper(context.applicationContext, "mi
             for (t in trips()) routes.put(t.getString("id"), route(t.getString("id")))
         }).toString(2)
     fun csv(selection: List<JSONObject> = trips()): String = buildString {
-        append("date,origin,destination,classification,purpose,distance_m,rate_per_mile,parking_minor,tolls_minor,reimbursement_minor,gaps\r\n")
+        append("date,origin,destination,classification,purpose,distance_m,rate_per_mile,parking_minor,tolls_minor,reimbursement_minor,gaps,source,round_trip\r\n")
         for (t in selection.filter { !it.optBoolean("deleted") }) {
             val distance = tripDistance(t)
             val minor = if (t.getString("classification") == "business") LocalReports.minor(t) else 0
             append(listOf(t.getString("started_at"), t.optString("origin"), t.optString("destination"),
-                t.getString("classification"), t.optString("purpose"), distance, t.optString("rate", "0"), t.optLong("parking_minor").toString(), t.optLong("tolls_minor").toString(), minor.toString(), t.optInt("gap_count").toString())
+                t.getString("classification"), t.optString("purpose"), distance, t.optString("rate", "0"), t.optLong("parking_minor").toString(), t.optLong("tolls_minor").toString(), minor.toString(), t.optInt("gap_count").toString(), t.optString("source"), (t.optJSONObject("planned_route")?.optBoolean("round_trip") ?: false).toString())
                 .joinToString(",", transform = Reporting::csvCell)); append("\r\n")
         }
     }

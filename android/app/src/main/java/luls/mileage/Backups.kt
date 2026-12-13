@@ -26,7 +26,7 @@ object Backups {
             require(v.keys().asSequence().all { it in setOf("id", "name", "details", "archived", "deleted") }) { "Unknown vehicle field" }
             for (key in listOf("archived", "deleted")) if (v.has(key)) require(v.get(key) is Boolean) { "Invalid $key" }
         }
-        val fields = setOf("id", "source", "source_device", "started_at", "ended_at", "timezone", "origin", "destination", "measured_m", "estimated_m", "corrected_m", "classification", "provenance", "purpose", "notes", "category", "employer", "customer", "vehicle_id", "rate", "parking_minor", "tolls_minor", "gap_count", "short_review", "deleted", "lineage", "split_estimated", "version", "server_revision")
+        val fields = setOf("id", "source", "source_device", "started_at", "ended_at", "timezone", "origin", "destination", "measured_m", "estimated_m", "corrected_m", "classification", "provenance", "purpose", "notes", "category", "employer", "customer", "vehicle_id", "rate", "parking_minor", "tolls_minor", "gap_count", "short_review", "deleted", "lineage", "split_estimated", "version", "server_revision", "planned_route")
         for (i in 0 until trips.length()) {
             val t = trips.getJSONObject(i); val id = t.getString("id"); uuid(id); require(tripIds.add(id)) { "Duplicate trip identity" }
             require(t.keys().asSequence().all { it in fields }) { "Unknown trip field" }
@@ -46,6 +46,27 @@ object Backups {
                 val number = t.get(key).toString().toLongOrNull(); require(number != null && number in 0L..100_000_000L) { "Invalid $key" }
             }
             for (key in listOf("deleted", "short_review", "split_estimated")) if (t.has(key)) require(t.get(key) is Boolean) { "Invalid $key" }
+            if (!t.isNull("planned_route")) {
+                val plan = t.getJSONObject("planned_route")
+                require(plan.keys().asSequence().all { it in setOf("origin", "destination", "round_trip", "provider", "outbound_m", "return_m", "duration_s", "geometry", "calculated_at") }) { "Unknown planned-route field" }
+                require(plan.getString("provider") == "OSRM / FOSSGIS" && plan.get("round_trip") is Boolean) { "Invalid planned-route provider or trip type" }
+                for (key in listOf("origin", "destination")) {
+                    val place = plan.getJSONObject(key)
+                    require(place.keys().asSequence().all { it in setOf("label", "lat", "lon") })
+                    require(place.get("label") is String && place.getString("label").length in 1..500)
+                    require(place.getDouble("lat").isFinite() && place.getDouble("lat") in -90.0..90.0 && place.getDouble("lon").isFinite() && place.getDouble("lon") in -180.0..180.0)
+                }
+                for (key in listOf("outbound_m", "return_m")) { require(plan.has(key) && !plan.isNull(key)); decimal(plan, key, "100000000", 6) }
+                require(plan.getString("outbound_m").toBigDecimal() + plan.getString("return_m").toBigDecimal() <= "100000000".toBigDecimal())
+                require(plan.getBoolean("round_trip") || plan.getString("return_m").toBigDecimal().signum() == 0)
+                require(plan.get("duration_s").toString().toLongOrNull()?.let { it in 0L..63_072_000L } == true)
+                Instant.parse(plan.getString("calculated_at"))
+                val geometry = plan.getJSONArray("geometry"); require(geometry.length() in 2..4000)
+                for (j in 0 until geometry.length()) {
+                    val point = geometry.getJSONArray(j); require(point.length() == 2)
+                    require(point.getDouble(0).isFinite() && point.getDouble(0) in -180.0..180.0 && point.getDouble(1).isFinite() && point.getDouble(1) in -90.0..90.0)
+                }
+            }
             if (!t.isNull("vehicle_id")) uuid(t.getString("vehicle_id"))
             if (t.has("lineage")) require(t.optJSONArray("lineage") != null) { "Invalid trip lineage" }
             t.optJSONArray("lineage")?.let { parents -> require(parents.length() <= 100); for (j in 0 until parents.length()) uuid(parents.getString(j)) }

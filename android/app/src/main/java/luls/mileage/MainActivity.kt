@@ -168,6 +168,7 @@ class MainActivity : ComponentActivity() {
         var lastFix by remember { mutableStateOf("No reading yet") }
         var editor by remember { mutableStateOf<JSONObject?>(null) }
         var showEditor by remember { mutableStateOf(false) }
+        var showPlanner by remember { mutableStateOf(false) }
         var vehicleDialog by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
         var undo by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -263,7 +264,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         } } }
-                        item { Button(onClick = { editor = null; showEditor = true }) { Text("Add missed drive") }; Text("Review queue", style = MaterialTheme.typography.titleLarge) }
+                        item { Button(onClick = { if (connected) showPlanner = true else showSignIn = true }) { Text("Calculate road mileage") }; Button(onClick = { editor = null; showEditor = true }) { Text("Add missed drive") }; Text("Review queue", style = MaterialTheme.typography.titleLarge) }
                         items(visible.filter { it.getString("classification") == "unclassified" }.take(20), key = { it.getString("id") }) { trip ->
                             TripCard(trip, { editor = trip; showEditor = true }, { classify(trip, it) })
                         }
@@ -272,6 +273,7 @@ class MainActivity : ComponentActivity() {
                     "Drives" -> {
                         item { OutlinedTextField(query, { query = it }, label = { Text("Search places, purpose, notes") }, modifier = Modifier.fillMaxWidth())
                             Row(Modifier.horizontalScroll(rememberScrollState())) { for (f in listOf("all", "business", "personal", "unclassified")) TextButton(onClick = { filter = f }) { Text(f.replaceFirstChar { it.uppercase() }) } }
+                            Button(onClick = { if (connected) showPlanner = true else showSignIn = true }) { Text("Calculate road mileage") }
                             Button(onClick = { editor = null; showEditor = true }) { Text("Add drive") }
                         }
                         val result = visible.filter { (filter == "all" || it.getString("classification") == filter) && (query.isBlank() || listOf("origin", "destination", "purpose", "notes").any { key -> it.optString(key).contains(query, true) }) }
@@ -358,6 +360,7 @@ class MainActivity : ComponentActivity() {
             Text("${data.getJSONArray("trips").length()} drives and ${data.getJSONArray("vehicles").length()} vehicles in this file, including any personal history and GPS routes. Missing records will be added. Existing drives and vehicles are retained. Account credentials and recorder state stay on this device. Import limit: 64 MiB per file.")
         }, confirmButton = { TextButton(onClick = { backupPreview = null; task { withContext(Dispatchers.IO) { store.restoreBackup(data) } } }) { Text("Restore missing records") } },
             dismissButton = { TextButton(onClick = { backupPreview = null }) { Text("Cancel") } }) }
+        if (showPlanner) RoutePlanner(store, vehicles, close = { showPlanner = false }, save = { showPlanner = false })
         if (showEditor) TripEditor(editor, vehicles, onDismiss = { showEditor = false }) { t -> task {
             withContext(Dispatchers.IO) { store.saveTrip(t) }; showEditor = false
         } }
@@ -398,7 +401,7 @@ class MainActivity : ComponentActivity() {
                 items(vehicles.filter { !it.optBoolean("archived") }) { v -> TextButton(onClick = { vehicle = v.getString("id") }) { Text(v.getString("name")) } }
                 if (existing != null) {
                     item { Text("Original: ${existing.getString("measured_m")} m · ${existing.optString("source")}") }
-                    item { RoutePreview(existing.getString("id")) }
+                    item { RoutePreview(existing) }
                     item { TextButton(onClick = { save(JSONObject(existing.toString()).put("deleted", true).put("version", existing.optInt("version") + 1)) }) { Text("Move to deleted") } }
                 }
                 if (error.isNotBlank()) item { Text(error, color = MaterialTheme.colorScheme.error) }
@@ -422,7 +425,17 @@ class MainActivity : ComponentActivity() {
             } catch (e: Exception) { error = e.message ?: "Check the entered values" }
         }) { Text("Save") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
     }
-    @Composable private fun RoutePreview(id: String) {
+    @Composable private fun RoutePreview(trip: JSONObject) {
+        val id = trip.getString("id")
+        var showMap by remember(id) { mutableStateOf(false) }
+        trip.optJSONObject("planned_route")?.let { plan ->
+            Text(if (plan.optBoolean("round_trip")) "Saved round-trip road estimate" else "Saved one-way road estimate")
+            Text("Estimated route · ${plan.optString("provider")}")
+            if (showMap) OpenRouteMap(org.json.JSONArray().put(plan.getJSONArray("geometry")), estimated = true)
+            else TextButton(onClick = { showMap = true }) { Text("Show route map") }
+            Text("Opening the map loads visible-area OpenStreetMap tiles.", style = MaterialTheme.typography.bodySmall)
+            return
+        }
         var points by remember(id) { mutableStateOf(emptyList<JSONObject>()) }
         LaunchedEffect(id) { withContext(Dispatchers.IO) { val a = store.route(id); points = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optBoolean("accepted") } } }
         if (points.size < 2) { Text("No recorded route for this drive."); return }
@@ -436,7 +449,18 @@ class MainActivity : ComponentActivity() {
                 if (!flags.contains("coverage_gap") && !flags.contains("recovered_without_bridge")) drawLine(Color(0xFF00856A), xy(a), xy(b), 5f)
             }
         }
-        Text("Local route preview · No external map provider")
+        Text("Local route preview · GPS gaps are left unconnected")
+        if (showMap) {
+            val segments = org.json.JSONArray(); var segment = org.json.JSONArray()
+            for (point in points) {
+                val flags = point.getJSONArray("flags").toString()
+                if (segment.length() > 0 && (flags.contains("coverage_gap") || flags.contains("recovered_without_bridge"))) { segments.put(segment); segment = org.json.JSONArray() }
+                segment.put(org.json.JSONArray().put(point.getDouble("lon")).put(point.getDouble("lat")))
+            }
+            if (segment.length() > 0) segments.put(segment)
+            OpenRouteMap(segments, estimated = false)
+        } else TextButton(onClick = { showMap = true }) { Text("Show route map") }
+        Text("Opening the map loads visible-area OpenStreetMap tiles. Your recorded GPS is not sent to the route calculator.", style = MaterialTheme.typography.bodySmall)
     }
     @Composable private fun VehicleEditor(dismiss: () -> Unit, save: (String, String) -> Unit) {
         var name by remember { mutableStateOf("") }; var details by remember { mutableStateOf("") }

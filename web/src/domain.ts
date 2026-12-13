@@ -5,7 +5,7 @@ export interface Trip extends Resource {
   source:string; started_at:string; ended_at:string; timezone:string; origin:string; destination:string;
   measured_m:string; estimated_m:string; corrected_m?:string; classification:Classification; provenance:string;
   purpose:string; notes?:string; rate:string; deleted:boolean; vehicle_id?:string; gap_count?:number;
-  parking_minor?:number; tolls_minor?:number;
+  parking_minor?:number; tolls_minor?:number; planned_route?:import('./maps').PlannedRoute;
 }
 export interface LocalRecord {key:string;kind:Kind;id:string;revision:number;payload:Resource}
 export const distance = (t:Resource):number => t.corrected_m != null ? Number(t.corrected_m) : Number(t.measured_m||0)+Number(t.estimated_m||0);
@@ -41,9 +41,9 @@ export function csvCell(value:unknown):string {
   let s=String(value??'');if(/^[\s]*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';
 }
 export function tripsCSV(trips:Trip[]):string {
-  const cols=['started_at','origin','destination','classification','purpose','distance_m','rate','reimbursement_minor','parking_minor','tolls_minor'];
+  const cols=['started_at','origin','destination','classification','purpose','distance_m','rate','reimbursement_minor','parking_minor','tolls_minor','source','round_trip'];
   return [cols,...trips.map(t=>[t.started_at,t.origin,t.destination,t.classification,t.purpose,distanceDecimal(t),t.rate,
-    t.classification==='business'?reimbursementMinor(distanceDecimal(t),t.rate):0,t.parking_minor||0,t.tolls_minor||0])].map(row=>row.map(csvCell).join(',')).join('\r\n');
+    t.classification==='business'?reimbursementMinor(distanceDecimal(t),t.rate):0,t.parking_minor||0,t.tolls_minor||0,t.source,t.planned_route?.round_trip||false])].map(row=>row.map(csvCell).join(',')).join('\r\n');
 }
 export function parseCSV(text:string):string[][] {
   if(text.length>1_048_576)throw Error('CSV limit is 1 MiB.');

@@ -89,3 +89,13 @@ suite has 20 passing checks on SQLite and PostgreSQL, including username login,
 existing provisioned-password authentication and the dashboard cookie mount path.
 The updated web unit suite has 13 passing checks and both Chromium E2E workflows
 passed. The `/mileage/` build completed. Android 0.1.1 verification remains in progress.
+
+## 0.1.2 map update
+
+The owner requested stopping VPS tests and publishing after the build. The running
+check pipeline was stopped; no new API, browser or native workflow pass is claimed
+for 0.1.2. The new regression checks are included as source for future use.
+The prior 0.1.1 software emulator timed out during startup, before app workflow
+checks ran. The owner physically confirmed 0.1.1 installation, permissions and login.
+Version 0.1.2 uses Android APK assembly and the live Vite build only; phone/map
+acceptance testing belongs to the owner. Prior test counts above describe 0.1.1.

@@ -54,6 +54,25 @@ company. Disconnect removes the device token and cancels sync jobs while retaini
 local history. Sign in again is available in Settings after an expired session.
 The company cannot remotely enable recording or read personal records/raw routes.
 
+## Map and automatic road-mileage calculation
+
+From Home or Drives, choose **Calculate road mileage** (sign in first). Enter
+**Leaving from**, including the city or postcode, tap Search and select the right
+place. Do the same for **Destination**. Turn on **Round trip** to include a separately
+calculated driving route back. Tap **Calculate road mileage** to see miles and a map.
+
+Choose the date, departure time, classification, purpose and vehicle, then tap
+**Save estimated drive**. Save drives you made; the calculated route is an estimate,
+not GPS evidence. A round trip saves one entry with both legs included. Android
+uses your existing Sync now or opted-in automatic sync setting; browser records
+sync with your signed-in account. The calculator does not replace a recorded trip.
+
+Open an existing drive's details and tap **Show route map** for its recorded GPS or
+saved estimate. Recorded coverage gaps are not connected. Search sends the text
+you enter to Photon / komoot; calculation sends the selected locations to OSRM /
+FOSSGIS. Map viewing loads visible-area OpenStreetMap tiles. These features need
+internet; manual entries and saved mileage work offline. See [map details](docs/MAPS.md).
+
 ## Browser, including iPhone
 
 Open the HTTPS browser app in an ordinary tab. Installation is optional. On iPhone,

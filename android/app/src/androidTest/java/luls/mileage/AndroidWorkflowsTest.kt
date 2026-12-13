@@ -59,6 +59,34 @@ class AndroidWorkflowsTest {
         compose.waitUntil(60_000) { Store(context).use { it.meta("enabled") == "true" && it.meta("consent") != null } }
     }
 
+    @Test fun roadEstimateKeepsRoundTripMetadataThroughStoreBackupAndHttpsSync() {
+        val args = InstrumentationRegistry.getArguments()
+        val plan = JSONObject().put("provider", "OSRM / FOSSGIS").put("round_trip", true)
+            .put("origin", JSONObject().put("label", "Synthetic start").put("lat", 36.171).put("lon", -115.141))
+            .put("destination", JSONObject().put("label", "Synthetic destination").put("lat", 36.172).put("lon", -115.14))
+            .put("outbound_m", "1609.344").put("return_m", "2011.680").put("duration_s", 400)
+            .put("geometry", org.json.JSONArray("[[-115.141,36.171],[-115.14,36.172],[-115.141,36.171]]"))
+            .put("calculated_at", "2026-12-12T12:00:00Z")
+        val trip = estimatedTrip(JSONObject().put("distance_m", "3621.024").put("planned_route", plan), java.time.Instant.now(), "Synthetic route estimate", "business", "", "0")
+        Store(context).use { store ->
+            val sync = NativeSync(context, store)
+            sync.connect(requireNotNull(args.getString("apiUrl")), requireNotNull(args.getString("email")), requireNotNull(args.getString("password")), true)
+            store.saveTrip(trip)
+            assertEquals("0", trip.getString("measured_m"))
+            assertEquals("3621.024", tripDistance(store.trips().single()))
+            assertEquals(0, store.route(trip.getString("id")).length())
+            val backup = Backups.validate(JSONObject(store.backup()))
+            assertTrue(backup.getJSONArray("trips").getJSONObject(0).getJSONObject("planned_route").getBoolean("round_trip"))
+            sync.sync()
+            assertTrue(store.csv().contains("round_trip"))
+            assertEquals("estimated", store.trips().single().getString("source"))
+            assertTrue(store.trips().single().getJSONObject("planned_route").getBoolean("round_trip"))
+            val invalid = JSONObject(backup.toString())
+            invalid.getJSONArray("trips").getJSONObject(0).getJSONObject("planned_route").getJSONArray("geometry").getJSONArray(0).put(0, 181)
+            assertThrows(IllegalArgumentException::class.java) { Backups.validate(invalid) }
+        }
+    }
+
     @Test fun automaticSyncJobsRequireOptInAndCancelOnDisconnect() {
         assertFalse(AutoSync.enabled(context))
         AutoSync.enqueue(context)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2 development — December 12, 2026
+
+- Add OpenStreetMap route maps in Android and the user dashboard.
+- Search leaving/destination places and calculate road mileage, including a separate return leg for round trips.
+- Save explicit estimated drives with date/time, classification, purpose and vehicle; keep route plans separate from original GPS.
+- Preserve estimates through sync and backup; identify estimates/round trips in exports while keeping geometry out of manager reports.
+- Rate-limit/cache provider calls and document third-party search/routing/tile use.
+
 ## 0.1.1 development — December 12, 2026
 
 - Add Android username/password sign-in and explicitly opt-in dashboard sync.

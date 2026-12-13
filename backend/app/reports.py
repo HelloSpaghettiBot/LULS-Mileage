@@ -19,6 +19,7 @@ def snapshot(trips):
             'id': trip['id'], 'revision': revision, 'date': trip['started_at'],
             'origin': trip.get('origin', ''), 'destination': trip.get('destination', ''),
             'purpose': trip.get('purpose', ''), 'vehicle_id': trip.get('vehicle_id', ''),
+            'source': trip.get('source', 'manual'), 'round_trip': bool((trip.get('planned_route') or {}).get('round_trip', False)),
             'distance_m': str(meters), 'rate_per_mile': str(trip.get('rate', '0')),
             'mileage_minor': amount, 'parking_minor': trip.get('parking_minor', 0),
             'tolls_minor': trip.get('tolls_minor', 0), 'gap_count': trip.get('gap_count', 0),
@@ -33,7 +34,7 @@ def safe_cell(value):
 
 def export(report, format):
     data = report.snapshot
-    columns = ['date', 'origin', 'destination', 'purpose', 'distance_m', 'rate_per_mile', 'mileage_minor', 'parking_minor', 'tolls_minor', 'gap_count']
+    columns = ['date', 'origin', 'destination', 'purpose', 'distance_m', 'source', 'round_trip', 'rate_per_mile', 'mileage_minor', 'parking_minor', 'tolls_minor', 'gap_count']
     rows = [[safe_cell(row.get(c, '')) for c in columns] for row in data['rows']]
     if format == 'csv':
         out = io.StringIO(newline=''); writer = csv.writer(out); writer.writerow(columns); writer.writerows(rows)
@@ -53,7 +54,7 @@ def export(report, format):
         pdf.drawString(40, 760, f"{data['distance_m']} meters | USD {Decimal(data['total_minor']) / 100:.2f}")
         y = 730
         for row in data['rows']:
-            for text in [row['date'][:10] + '  ' + row['distance_m'] + ' m  ' + row['purpose'], row['origin'] + ' -> ' + row['destination']]:
+            for text in [row['date'][:10] + '  ' + row['distance_m'] + ' m  ' + row['purpose'], row['origin'] + ' -> ' + row['destination'] + (' (round trip)' if row.get('round_trip') else '') + (' [estimate]' if row.get('source') == 'estimated' else '')]:
                 if y < 55: pdf.showPage(); y = 800
                 pdf.drawString(40, y, text[:110]); y -= 16
             y -= 10

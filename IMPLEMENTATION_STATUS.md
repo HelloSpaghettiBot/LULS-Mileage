@@ -17,7 +17,8 @@ development iteration, with real code and tests rather than a mock/scaffold.
 | Durable Android observation/session SQL commits | implemented | WAL/FULL transactions; instrumentation required |
 | Android permissions, visible location service, activity/fallback integration | implemented | Build/device verification in progress |
 | Native local review/manual entry/edit/vehicles/CSV/PDF/JSON restore | implemented | APK build passed; runtime and physical interaction checks pending |
-| Native sign-in, Keystore, opt-in automatic sync and conflicts | implemented; runtime verification pending | Public endpoint configured; credentials omitted; 9 native workflow checks prepared |
+| OpenStreetMap routes, road-mileage and round-trip calculator | implemented | Android/dashboard 0.1.2; owner requested build/publication without VPS tests |
+| Native sign-in, Keystore, opt-in automatic sync and conflicts | implemented; runtime verification pending | Public endpoint configured; credentials omitted; 10 native workflow checks prepared; prior emulator startup timed out; owner stopped VPS tests |
 | Backend auth, usernames, one manager, device revocation | automated-tested | 20 checks passed on SQLite and PostgreSQL 16.16; both live roles verified over HTTPS |
 | Backend sync replay/conflicts/tombstones/route identity | automated-tested | Integration tests; long-term retention/compaction planned |
 | Report snapshots, manager sharing/review, CSV/PDF/XLSX/JSON | automated-tested | Authorization, immutability and export checks |
@@ -28,7 +29,7 @@ development iteration, with real code and tests rather than a mock/scaffold.
 | Versioned Alembic schema | implemented | Upgrade and schema comparison passed on SQLite and PostgreSQL |
 | PostgreSQL development cluster | automated-tested | Disposable loopback-only cluster; stopped after checks |
 | Staging Docker/proxy files, encrypted backup scripts | implemented | Templates only; synthetic encrypted age backup/restore passed; operational setup pending |
-| Android APK, lint and checksum | build passed; runtime checks in progress | Debug APK builds; zero lint errors; Android emulator workflows being verified |
+| Android APK, lint and checksum | build passed; runtime checks in progress | Debug APK builds; zero lint errors; owner requested no further VPS tests |
 | Android physical reliability, battery and accuracy | blocked | Owner confirmed 0.1.1 install, permissions and login; real-drive checks pending |
 | Real iPhone Safari and install behavior | blocked | No physical iPhone session available |
 | Production signing, owner privacy contact and publication | blocked | Debug APK publication approved and complete; API/PWA pilot is live; production signing/contact remain open |
@@ -37,8 +38,8 @@ development iteration, with real code and tests rather than a mock/scaffold.
 
 - Native schedules, named locations and full rule UI; broader native filters,
   swipe gestures, bulk review and offline XLSX.
-- Foreground-only browser GPS recording (optional); route maps/provider selection,
-  attribution and privacy controls; browser route-detail parity.
+- Foreground-only browser GPS recording (optional); broader map provider selection
+  and browser route-detail parity. OSM route viewing and estimation are implemented.
 - Work schedule breaks, multiple exceptions/holidays/vacation, employer/customer
   management, deterministic location/vehicle rules and learned route suggestions.
 - Vehicle annual odometer/reconciliation, Bluetooth association and custom rates;

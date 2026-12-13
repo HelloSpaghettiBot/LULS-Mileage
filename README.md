@@ -19,6 +19,7 @@ Use the separately supplied live user/company credentials; none are in this repo
 | Automatic drive state machine | Implemented; physical validation required | Unsupported |
 | Screen-locked recording | Native foreground service; device testing required | Unsupported |
 | Manual entry, classification, edits, vehicles | Implemented | Implemented |
+| Road-mileage calculator, round trips and OSM route maps | Implemented; 0.1.2 owner testing requested | Implemented; owner testing requested |
 | Local offline records | SQLite | IndexedDB + cached app shell |
 | Optional account sync | User sign-in, explicit Sync now, opt-in Android retry jobs | Launch/focus/reconnection retries |
 | CSV/JSON local export | Implemented | Implemented |
@@ -46,6 +47,7 @@ cd ~/luls-mileage-dev/source
 systemd-run --user --scope -p CPUQuota=100% -p MemoryMax=2500M bash scripts/check-vps.sh
 ```
 
+See [map providers and privacy](docs/MAPS.md) for online route calculation.
 See [BUILD.md](BUILD.md) for the project-local toolchain, loopback development
 commands and signing. See [USER_GUIDE.md](USER_GUIDE.md) for the two-account flow.
 Self-hosted staging configuration is provided without installing or enabling it.

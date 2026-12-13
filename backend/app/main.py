@@ -23,6 +23,7 @@ from sqlalchemy.orm import sessionmaker, Session as DBSession
 from pydantic import BaseModel, Field
 from . import models as M, schemas as S
 from .reports import snapshot, export, effective_m
+from .maps import MapProvider
 
 @dataclass
 class Settings:
@@ -33,11 +34,13 @@ class Settings:
     secure_cookie: bool = True
     development: bool = False
     cookie_path: str = "/api/v1"
+    map_search_url: str = "https://photon.komoot.io/api"
+    map_route_url: str = "https://routing.openstreetmap.de/routed-car/route/v1/driving"
     @classmethod
     def environment(cls):
         return cls(os.getenv('DATABASE_URL', cls.database_url), os.getenv('SESSION_SECRET', ''),
                    os.getenv('BOOTSTRAP_TOKEN', ''), tuple(os.getenv('WEB_ORIGINS', 'http://127.0.0.1:5173').split(',')),
-                   os.getenv('COOKIE_SECURE', 'true') == 'true', os.getenv('ENVIRONMENT') == 'development', os.getenv('COOKIE_PATH', '/api/v1'))
+                   os.getenv('COOKIE_SECURE', 'true') == 'true', os.getenv('ENVIRONMENT') == 'development', os.getenv('COOKIE_PATH', '/api/v1'), os.getenv('MAP_SEARCH_URL', cls.map_search_url), os.getenv('MAP_ROUTE_URL', cls.map_route_url))
 
 hash_password = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=1)
 def digest(value): return hashlib.sha256(value.encode()).hexdigest()
@@ -53,7 +56,8 @@ def create_app(settings=None):
         @event.listens_for(db_engine, 'connect')
         def foreign_keys(connection, _): connection.execute('PRAGMA foreign_keys=ON')
     if cfg.development: M.Base.metadata.create_all(db_engine)
-    app = FastAPI(title='LULS Mileage', version='0.1.0')
+    app = FastAPI(title='LULS Mileage', version='0.1.2')
+    app.state.maps = MapProvider(cfg.map_search_url, cfg.map_route_url)
     app.state.engine = db_engine
     app.state.sessions = sessionmaker(db_engine, expire_on_commit=False)
     app.add_middleware(CORSMiddleware, allow_origins=list(cfg.origins), allow_credentials=True,
@@ -150,8 +154,16 @@ def create_app(settings=None):
             response.set_cookie('mileage_session', token, secure=cfg.secure_cookie, httponly=True, samesite='strict', max_age=7 * 86400, path=cfg.cookie_path)
         return {'id': account.id, 'email': account.email, 'role': account.role, 'csrf': csrf, **({'access_token': token} if device_id else {})}
 
+    @app.post('/api/v1/maps/search')
+    def map_search(data: S.MapSearch, account: M.Account = Depends(owner)):
+        return app.state.maps.search(account.id, data.query)
+
+    @app.post('/api/v1/maps/route')
+    def map_route(data: S.MapRouteRequest, account: M.Account = Depends(owner)):
+        return app.state.maps.route(account.id, data)
+
     @app.get('/api/v1/health')
-    def health(): return {'status': 'ok', 'version': '0.1.0'}
+    def health(): return {'status': 'ok', 'version': '0.1.2'}
 
     @app.get('/api/v1/ready')
     def ready(session: DBSession = Depends(db)):
@@ -387,6 +399,7 @@ def create_app(settings=None):
                 if not 0 <= gap <= 3600: raise HTTPException(422, 'Merge requires adjacent non-overlapping trips within an hour')
             if any(r.payload.get('vehicle_id') != rows[0].payload.get('vehicle_id') or r.payload.get('rate') != rows[0].payload.get('rate') for r in rows): raise HTTPException(422, 'Vehicle and rate must agree')
             merged = dict(rows[0].payload, id=str(uuid4()), source='estimated', ended_at=rows[-1].payload['ended_at'], destination=rows[-1].payload.get('destination', ''), lineage=[r.id for r in rows], version=1, server_revision=0)
+            merged.pop('planned_route', None)
             for key in ['measured_m', 'estimated_m']: merged[key] = str(sum((Decimal(r.payload.get(key, '0')) for r in rows), Decimal(0)))
             if any(r.payload.get('corrected_m') is not None for r in rows): merged['corrected_m'] = str(sum((effective_m(r.payload) for r in rows), Decimal(0)))
             for key in ['parking_minor', 'tolls_minor', 'gap_count']: merged[key] = sum(r.payload.get(key, 0) for r in rows)
@@ -401,6 +414,7 @@ def create_app(settings=None):
             row = record(session, account, 'trip', id)
             if row.deleted or row.revision != data.revision: raise HTTPException(409, 'Trip changed; sync and retry')
             a = dict(row.payload, id=str(uuid4()), source='estimated', lineage=[row.id], split_estimated=True, version=1, server_revision=0)
+            a.pop('planned_route', None)
             b = dict(a, id=str(uuid4()))
             start = datetime.fromisoformat(row.payload['started_at']); end = datetime.fromisoformat(row.payload['ended_at'])
             middle = start + (end - start) * float(data.fraction)

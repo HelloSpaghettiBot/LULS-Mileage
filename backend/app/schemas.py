@@ -26,9 +26,38 @@ class Credentials(Strict):
 class LoginCredentials(Credentials):
     password: str = Field(min_length=1, max_length=256)
 
+class MapPlace(Strict):
+    label: str = Field(min_length=1, max_length=500)
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+class MapSearch(Strict):
+    query: str = Field(min_length=3, max_length=200)
+
+class MapRouteRequest(Strict):
+    origin: MapPlace
+    destination: MapPlace
+    round_trip: bool = False
+
+class PlannedRoute(MapRouteRequest):
+    provider: Literal['OSRM / FOSSGIS'] = 'OSRM / FOSSGIS'
+    outbound_m: Distance
+    return_m: Distance
+    duration_s: int = Field(ge=0, le=63_072_000)
+    geometry: list[tuple[float, float]] = Field(min_length=2, max_length=4000)
+    calculated_at: datetime
+    @model_validator(mode='after')
+    def valid_route(self):
+        if self.calculated_at.tzinfo is None: raise ValueError('Route calculation timezone required')
+        if self.outbound_m + self.return_m > 100_000_000: raise ValueError('Route exceeds distance limit')
+        if not self.round_trip and self.return_m != 0: raise ValueError('One-way route cannot include return mileage')
+        if any(not -180 <= lon <= 180 or not -90 <= lat <= 90 for lon, lat in self.geometry): raise ValueError('Invalid route coordinates')
+        return self
+
 class Trip(Strict):
     id: UUID
     source: Literal['automatic_android', 'manual_android_gps', 'manual', 'foreground_web', 'import', 'estimated']
+    planned_route: PlannedRoute | None = None
     source_device: str | None = Field(default=None, max_length=100)
     started_at: datetime
     ended_at: datetime

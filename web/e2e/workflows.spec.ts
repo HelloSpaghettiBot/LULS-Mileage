@@ -66,3 +66,34 @@ test('one owner and manager share only submitted business reports',async({page,b
   const cachedAPIs=await page.evaluate(async()=>{const urls:string[]=[];for(const key of await caches.keys())for(const request of await(await caches.open(key)).keys())if(new URL(request.url).pathname.startsWith('/api/'))urls.push(request.url);return urls;});expect(cachedAPIs).toEqual([]);
   await managerContext.close();
 });
+
+
+test('mobile road calculator selects places, calculates round trip and saves a map estimate',async({page,context})=>{
+  await page.setViewportSize({width:390,height:844});
+  // Synthetic fixture tiles: automated suites never fetch community map tiles.
+  await context.route('https://tile.openstreetmap.org/**',route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=','base64')}));
+  let searches=0,calculations=0;
+  const origin={label:'Synthetic Library, Test City',lat:36.171,lon:-115.141},destination={label:'Synthetic Museum, Test City',lat:36.172,lon:-115.14};
+  await page.route('**/api/v1/maps/search',route=>{searches++;const q=route.request().postDataJSON().query;return route.fulfill({json:{places:[q.includes('Library')?origin:destination]}});});
+  await page.route('**/api/v1/maps/route',route=>{calculations++;expect(route.request().postDataJSON().round_trip).toBe(true);return route.fulfill({json:{distance_m:'3621.024',planned_route:{origin,destination,round_trip:true,provider:'OSRM / FOSSGIS',outbound_m:'1609.344',return_m:'2011.680',duration_s:400,geometry:[[-115.141,36.171],[-115.14,36.172],[-115.142,36.170],[-115.141,36.171]],calculated_at:'2026-12-12T12:00:00Z'},attribution:'Data © OpenStreetMap contributors'}});});
+  await page.goto('/');await login(page,ownerEmail);
+  await page.getByRole('button',{name:'Calculate road mileage',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Calculate road mileage'});
+  await dialog.getByRole('group',{name:'Leaving from'}).getByRole('textbox').fill('Library Test City');expect(searches).toBe(0);
+  await dialog.getByRole('button',{name:'Search leaving from',exact:true}).click();await dialog.getByRole('button',{name:origin.label,exact:true}).click();
+  await dialog.getByRole('group',{name:'Destination'}).getByRole('textbox').fill('Museum Test City');
+  await dialog.getByRole('button',{name:'Search destination',exact:true}).click();await dialog.getByRole('button',{name:destination.label,exact:true}).click();
+  await dialog.getByRole('checkbox',{name:/Round trip/}).check();await dialog.getByRole('button',{name:'Calculate road mileage',exact:true}).click();
+  await expect(dialog.getByRole('heading',{name:'2.25 miles · round trip',exact:true})).toBeVisible();
+  const map=page.frameLocator('iframe[title="Estimated road route map"]');await expect(map.locator('#map')).toHaveAttribute('data-route-ready','true');
+  await expect(map.getByText('OpenStreetMap',{exact:true})).toBeVisible();
+  await dialog.getByLabel('Classification',{exact:true}).selectOption('business');await dialog.getByLabel('Purpose',{exact:true}).fill('Synthetic map test');
+  await page.screenshot({path:artifact('browser-mobile-road-calculator.png'),fullPage:true});
+  await dialog.getByRole('button',{name:'Save estimated drive',exact:true}).click();await expect(dialog).not.toBeVisible();
+  await nav(page,'Settings');await page.getByRole('button',{name:'Sync now',exact:true}).click();await expect(page.getByText('Up to date',{exact:true})).toBeVisible();
+  const rows=await(await page.request.get('/api/v1/records/trip')).json();const record=rows.find((r:any)=>r.payload.purpose==='Synthetic map test');
+  expect(record.payload.source).toBe('estimated');expect(record.payload.measured_m).toBe('0');expect(Number(record.payload.estimated_m)).toBeCloseTo(3621.024);expect(record.payload.planned_route.round_trip).toBe(true);
+  await nav(page,'Drives');await page.getByRole('button').filter({hasText:origin.label}).first().click();
+  const details=page.getByRole('dialog',{name:'Drive details'});await details.getByRole('button',{name:'Show route map',exact:true}).click();
+  await expect(page.frameLocator('iframe[title="Estimated road route map"]').locator('#map')).toHaveAttribute('data-route-ready','true');
+  expect(searches).toBe(2);expect(calculations).toBe(1);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

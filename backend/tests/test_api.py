@@ -231,3 +231,90 @@ def test_username_login_and_mounted_cookie_path(setup):
         assert login.status_code == 200
         assert 'Path=/mileage/api/v1' in login.headers['set-cookie']
     finally: mounted.state.engine.dispose()
+
+
+def test_map_search_auth_cache_and_owner_only(setup, monkeypatch):
+    app, client, headers = setup
+    calls = []
+    def provider(url):
+        calls.append(url)
+        return {'features':[{'geometry':{'coordinates':[-115.141,36.171]},'properties':{'name':'Synthetic Library','city':'Test City','country':'Test Country'}}]}
+    monkeypatch.setattr(app.state.maps, '_fetch', provider)
+    assert TestClient(app).post('/api/v1/maps/search', json={'query':'Library Test City'}).status_code == 401
+    assert client.post('/api/v1/maps/search', json={'query':'Library Test City'}).status_code == 403
+    result = client.post('/api/v1/maps/search', headers=headers, json={'query':'Library Test City'})
+    assert result.status_code == 200
+    assert result.json()['places'][0]['label'] == 'Synthetic Library, Test City, Test Country'
+    assert client.post('/api/v1/maps/search', headers=headers, json={'query':'library test city'}).status_code == 200
+    assert len(calls) == 1
+    reviewer, mh = manager(setup)
+    assert reviewer.post('/api/v1/maps/search', headers=mh, json={'query':'Library Test City'}).status_code == 403
+    assert len(calls) == 1
+    assert client.post('/api/v1/maps/search', headers=headers, json={'query':'  '}).status_code == 422
+
+
+def test_road_round_trip_uses_separate_return_leg_sync_and_private_geometry(setup, monkeypatch):
+    app, client, headers = setup
+    calls = []
+    def provider(url):
+        calls.append(url)
+        return {'code':'Ok','routes':[{'distance':1609.344 if len(calls)==1 else 2011.68,'duration':180 if len(calls)==1 else 220,
+            'geometry':{'coordinates':[[-115.141,36.171],[-115.14,36.172]] if len(calls)==1 else [[-115.14,36.172],[-115.142,36.170],[-115.141,36.171]]}}]}
+    monkeypatch.setattr(app.state.maps, '_fetch', provider)
+    payload = {'origin':{'label':'Synthetic Start','lat':36.171,'lon':-115.141},'destination':{'label':'Synthetic Destination','lat':36.172,'lon':-115.14},'round_trip':True}
+    result = client.post('/api/v1/maps/route', headers=headers, json=payload)
+    assert result.status_code == 200, result.text
+    data = result.json(); plan = data['planned_route']
+    assert Decimal(data['distance_m']) == Decimal('3621.024')
+    assert Decimal(plan['outbound_m']) == Decimal('1609.344') and Decimal(plan['return_m']) == Decimal('2011.680')
+    assert plan['duration_s'] == 400 and plan['geometry'][0] == plan['geometry'][-1]
+    assert len(calls) == 2 and '-115.140000,36.172000;-115.141000,36.171000' in calls[1]
+    repeated = client.post('/api/v1/maps/route', headers=headers, json=payload)
+    assert repeated.status_code == 200 and len(calls) == 2
+    estimated = trip(source='estimated', measured_m='0', estimated_m=data['distance_m'], planned_route=plan)
+    assert push(client, headers, estimated).status_code == 200
+    stored = client.get('/api/v1/records/trip').json()[0]['payload']
+    assert stored['planned_route'] == plan and stored['source'] == 'estimated' and Decimal(stored['measured_m']) == 0
+    assert client.get('/api/v1/trips/'+estimated['id']+'/route').json()['points'] == []
+    r = client.post('/api/v1/reports', headers=headers, json={'title':'Estimated business route','trip_ids':[estimated['id']]}).json()
+    assert r['snapshot']['rows'][0]['source'] == 'estimated' and r['snapshot']['rows'][0]['round_trip'] is True
+    assert 'geometry' not in json.dumps(r['snapshot']) and 'planned_route' not in json.dumps(r['snapshot'])
+    csv = client.get('/api/v1/reports/'+r['id']+'/download?format=csv').text
+    assert 'round_trip' in csv and 'estimated' in csv
+    split = client.post('/api/v1/trips/'+estimated['id']+'/split', headers=headers,json={'operation_id':str(uuid4()),'revision':1,'fraction':'0.5'})
+    assert split.status_code == 200
+    for row in client.get('/api/v1/records/trip').json():
+        if row['id'] != estimated['id']: assert not row['payload'].get('planned_route')
+
+
+def test_route_failures_and_input_validation_never_invent_distance(setup, monkeypatch):
+    app, client, headers = setup
+    payload = {'origin':{'label':'Start','lat':0,'lon':0},'destination':{'label':'End','lat':0.1,'lon':0.1}}
+    monkeypatch.setattr(app.state.maps, '_fetch', lambda url: {'code':'NoRoute','routes':[]})
+    assert client.post('/api/v1/maps/route', headers=headers, json=payload).status_code == 422
+    assert client.get('/api/v1/records/trip').json() == []
+    assert client.post('/api/v1/maps/route', headers=headers, json=payload|{'destination':payload['origin']}).status_code == 422
+    assert client.post('/api/v1/maps/route', headers=headers, json=payload|{'destination':{'label':'bad','lat':91,'lon':0}}).status_code == 422
+    app.state.maps.cache.clear()
+    def unavailable(url): raise OSError('private query must never be echoed')
+    monkeypatch.setattr(app.state.maps, '_fetch', unavailable)
+    response = client.post('/api/v1/maps/route', headers=headers, json=payload)
+    assert response.status_code == 503 and 'private query' not in response.text
+    reviewer, mh = manager(setup)
+    assert reviewer.post('/api/v1/maps/route', headers=mh, json=payload).status_code == 403
+
+
+def test_map_rate_gate_and_bounded_geometry(setup, monkeypatch):
+    app, client, headers = setup
+    waits=[];now=[100.0]
+    monkeypatch.setattr(app.state.maps, 'clock', lambda:now[0])
+    monkeypatch.setattr(app.state.maps, 'sleep', lambda seconds:(waits.append(seconds),now.__setitem__(0,now[0]+seconds)))
+    geometry=[[i/100000,0] for i in range(10000)]
+    monkeypatch.setattr(app.state.maps, '_fetch', lambda url:{'code':'Ok','routes':[{'distance':10000,'duration':1000,'geometry':{'coordinates':geometry}}]})
+    payload={'origin':{'label':'Start','lat':0,'lon':0},'destination':{'label':'End','lat':0,'lon':0.1},'round_trip':True}
+    response=client.post('/api/v1/maps/route', headers=headers, json=payload)
+    assert response.status_code==200
+    assert len(response.json()['planned_route']['geometry'])<=4000 and max(waits)>=1.09
+    app.state.maps.lock.acquire()
+    try: assert client.post('/api/v1/maps/search', headers=headers, json={'query':'Test City'}).status_code==429
+    finally: app.state.maps.lock.release()
