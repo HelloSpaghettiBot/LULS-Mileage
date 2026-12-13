@@ -1,0 +1,23 @@
+{
+  "version": "0.1.3",
+  "date": "2026-12-12",
+  "android_build": "assembleDebug succeeded in 3m 14s",
+  "android_build_log": "simple-map-0.1.3-approved-build.log",
+  "web_build": "Vite live build succeeded; 21 modules",
+  "web_build_log": "simple-map-0.1.3-web-build.log",
+  "apk_sha256": "bb6edaf1642396e2c03b2a77ef22c5d9de390a0953bd50189b6ff6cd07b431d8",
+  "apk_bytes": 30777426,
+  "signing_certificate_matches_previous": true,
+  "signing_certificate_sha256": "d6ed1abc9090815bf06ccf2e3bfcefcd1ce083efd55259ea61b33dc0612132b5",
+  "test_suites": "not run at owner request; build-only publication",
+  "physical_map_gps_lookup_company_workflow": "pending owner testing",
+  "automatic_address_lookup": "explicitly approved by owner in chat; live sign-in defaults on; explicit Settings opt-out preserved; custom servers require opt-in",
+  "business_sync": "company view projects active business fields; excludes personal records, private notes and raw routes",
+  "new_features": [
+    "visible Home map and Map navigation",
+    "editable GPS departure/destination, local date/time and miles",
+    "GPS-prefilled route planner with round-trip calculation",
+    "automatic synced-business company view"
+  ],
+  "live_credentials_in_source": false
+}

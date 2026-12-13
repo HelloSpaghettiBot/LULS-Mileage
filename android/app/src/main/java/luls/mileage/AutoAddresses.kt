@@ -8,8 +8,14 @@ import java.util.concurrent.Executors
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
-/** Disabled until the phone owner accepts the explicit endpoint-sharing prompt. */
+/** The live pilot owner approved Photon endpoint lookup; other servers require phone opt-in. */
 object AddressConsent {
+    fun applyLiveAuthorization(context:Context,apiUrl:String?){
+        if(apiUrl?.trimEnd('/')!=LiveServer.API||TokenVault(context).get()==null)return
+        val preferences=context.getSharedPreferences("address-settings",Context.MODE_PRIVATE)
+        // Preserve an explicit Settings choice, including a previous opt-out.
+        if(!preferences.contains("enabled"))set(context,true)
+    }
     fun enabled(context:Context)=context.getSharedPreferences("address-settings",Context.MODE_PRIVATE).getBoolean("enabled",false)
     fun decided(context:Context)=context.getSharedPreferences("address-settings",Context.MODE_PRIVATE).contains("enabled")
     fun set(context:Context,enabled:Boolean){context.getSharedPreferences("address-settings",Context.MODE_PRIVATE).edit().putBoolean("enabled",enabled).apply();if(enabled)AddressJobs.enqueue(context)else context.getSystemService(JobScheduler::class.java).cancel(7203)}

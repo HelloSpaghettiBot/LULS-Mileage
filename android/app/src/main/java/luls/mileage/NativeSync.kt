@@ -88,6 +88,7 @@ class NativeSync(private val context: Context, private val store: Store) {
         store.putMeta("syncUsername", email.trim()); vault.save(login.getString("access_token")); store.putMeta("syncAccount", login.getString("id"))
         store.putMeta("syncSince", if (uploadExisting) "1970-01-01T00:00:00Z" else store.meta("syncSince") ?: Instant.now().toString())
         store.putMeta("syncStatus", "Connected. Sync shares business drives with your company and keeps personal records private.")
+        AddressConsent.applyLiveAuthorization(context, uri.toString())
         AddressJobs.enqueue(context)
     }
     private fun tripPayload(t: JSONObject) = JSONObject(t.toString()).also { it.remove("server_revision"); it.remove("version") }

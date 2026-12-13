@@ -110,11 +110,12 @@ route, then tap **Review or edit drive**. The full-screen editor shows the map,
 editable departure/destination, departure date/time, miles, type and purpose.
 Vehicle management is in Settings → Manage vehicles.
 
-Accept **Enable GPS place names** to fill departure/destination automatically
-from recorded start/end points after a drive completes. This sends only those
-GPS endpoints to Photon/komoot, which may log them; the full route and private
-notes are not sent to that service. It is off until you accept, and can be turned
-off in Settings. Missing addresses wait for internet, sign-in and provider
+Automatic GPS place names are enabled for the live pilot account with the
+owner's prior approval. Departure/destination fill from recorded start/end points
+after a drive completes. Only those GPS endpoints go to Photon/komoot, which may
+log them; full routes and private notes are not sent to that service. Turn this
+off in Settings at any time; an explicit opt-out stays off after upgrading.
+Custom server connections require the in-app **Enable GPS place names** choice. Missing addresses wait for internet, sign-in and provider
 availability; you can type a label at any time. Manual nonempty labels are never
 overwritten. GPS time/mileage and the sole active vehicle fill locally.
 

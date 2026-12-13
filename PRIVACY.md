@@ -27,16 +27,29 @@ unimplemented; exported CSV/JSON files are plaintext and must be protected by th
 user. Database administrators must encrypt server volumes and backup media.
 
 The manager cannot read personal/unclassified trip records, raw points, private
-notes, devices or draft reports through the API. The user chooses business trips,
-creates a snapshot, and explicitly submits it. Submitted fields include business
-date/endpoints/purpose, vehicle identifier, mileage, rates and expenses. Submitted
+notes, devices or draft reports through the API. Synced business drives appear
+automatically for the linked manager, including date/endpoints/purpose, vehicle
+identifier, mileage, rates and expenses. Later synced edits update this view;
+reclassifying a drive as personal or deleting it removes it from the current view.
+The user can also explicitly submit a formal report snapshot. Submitted
 snapshots remain readable by the linked manager until owner-account deletion.
 Creating a replacement report does not retract an earlier approved report.
 
-No tiles, geocoding, routing or crash telemetry providers are active. Future
-provider activation must disclose requests that reveal coordinates, preserve
-attribution and comply with the provider's caching/rate policies. Local calculations
-and manual labels work without providers.
+Opening a map loads visible tiles from OpenStreetMap; the tile provider receives
+your IP address and the viewed map area. Place search sends entered text through
+the Mileage API to Photon/komoot. Route calculation sends selected coordinates
+to OSRM/FOSSGIS. These services may log requests.
+
+The live pilot owner explicitly approved automatic GPS endpoint address lookup.
+After live account sign-in, completed-drive start/end coordinates are sent through
+the Mileage API to Photon/komoot to fill empty departure/destination labels.
+The provider may log these coordinates; full routes and private notes are not
+sent to the address provider. Turn automatic place names off in Android Settings;
+an explicit opt-out is preserved. Custom server connections require the in-app
+provider-sharing choice. Lookups require connectivity and an authenticated owner
+account. Manual labels, recording and local mileage calculations work offline.
+Map tiles load only for the visible area, without background tile downloads.
+No crash telemetry provider is active.
 
 Server account deletion revokes sessions and cascades owned records, routes,
 reports and linked manager access. Independent Android history is retained.

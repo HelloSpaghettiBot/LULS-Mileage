@@ -66,8 +66,10 @@ Home contains a map card and the bottom navigation has Map. A foreground GPS fix
 centers the map; completed routes can be selected and opened in an editor with
 miles and native date/time pickers. The route planner prefills current departure.
 
-Automatic endpoint address lookup is disabled until the explicit phone-owner
-Photon/komoot opt-in. After approval, only the first and last accepted GPS fixes
+The live pilot owner explicitly approved automatic Photon/komoot endpoint lookup
+in chat. It defaults on after live account sign-in, without a second approval,
+and preserves explicit Settings opt-outs. Custom servers require in-app opt-in.
+Only the first and last accepted GPS fixes
 of completed drives are looked up. Jobs run separately from the GPS recorder;
 lookup also happens during sync/review. Empty fields are filled transactionally,
 never replacing nonempty manual labels. Two trips per lookup run, five-minute

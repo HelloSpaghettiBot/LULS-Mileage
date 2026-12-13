@@ -126,6 +126,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); store = Store(this)
+        AddressConsent.applyLiveAuthorization(this, store.meta("apiUrl"))
         AutoSync.schedule(this); AutoSync.enqueue(this)
         setupVisible = savedInstanceState?.getBoolean("setupVisible") ?: !setupPrefs.getBoolean("completed", false)
         savedInstanceState?.getString("pendingExport")?.let { path ->
@@ -316,7 +317,7 @@ class MainActivity : ComponentActivity() {
                     "Settings" -> {
                         item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) {
                             Text("GPS place names", style = MaterialTheme.typography.titleLarge)
-                            Text(if (AddressConsent.enabled(this@MainActivity)) "Departure and destination names fill automatically from GPS. You can edit them any time." else "Enable automatic place names to fill departure and destination from GPS.")
+                            Text(if (AddressConsent.enabled(this@MainActivity)) "Departure and destination names fill automatically. GPS endpoints are sent to Photon / komoot, which may log them. You can edit names any time." else "Enable automatic place names to fill departure and destination from GPS.")
                             Row { Switch(checked = AddressConsent.enabled(this@MainActivity), onCheckedChange = { if (it) addressPrompt = true else { AddressConsent.set(this@MainActivity, false); permissionRevision++ } }); Text("Automatic GPS place names", Modifier.padding(12.dp)) }
                             TextButton(onClick = { screen = "Vehicles" }) { Text("Manage vehicles") }
                         } } }

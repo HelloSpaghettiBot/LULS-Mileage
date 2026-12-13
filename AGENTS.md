@@ -25,5 +25,8 @@ new owner request. Keep Android/web builds on 403 with the same resource limits.
 Owner update, December 12: business drives must appear in the company dashboard
 when synced, without a report-submission step. Android must have a visible OSM
 map, GPS-derived departure/destination with editable names, simple miles/date/time
-controls and professional navigation. External endpoint-to-address lookup requires
-the explicit in-app Photon/komoot opt-in; it is disabled until accepted.
+controls and professional navigation. The owner explicitly approved automatic Photon/komoot GPS start/end address lookup
+in chat. Enable it by default after signing in to the configured live pilot server,
+without asking again; preserve a Settings opt-out. Other servers still require
+the explicit in-app provider-sharing opt-in. Send endpoints only, never full routes
+or private notes.

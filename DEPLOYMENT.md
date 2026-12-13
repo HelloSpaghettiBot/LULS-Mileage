@@ -114,5 +114,8 @@ a trip Personal or deleting it removes it from the current company list on sync.
 Previously submitted formal reports retain their historical snapshots.
 
 GPS reverse lookup is an owner-authenticated endpoint and uses the existing
-Photon provider, cache and rate gate. Android never calls it automatically until
-the user accepts the explicit coordinate/provider-sharing prompt.
+Photon provider, cache and rate gate. The live pilot owner explicitly approved
+automatic endpoint lookup in chat. Android enables it after live account sign-in
+and preserves explicit Settings opt-outs. Custom servers require the in-app
+coordinate/provider-sharing choice. Full routes and private notes are not sent
+to the address provider.

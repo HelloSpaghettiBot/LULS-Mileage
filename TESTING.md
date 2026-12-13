@@ -110,5 +110,6 @@ certificate. APK SHA-256:
 Per the owner's standing request, only Android APK assembly and the live Vite
 build are requested. No unit, integration, browser or emulator suites are run for
 this release. Physical GPS, automatic place lookup, manual overrides and company
-visibility await owner testing. External address lookup is disabled until the
-phone owner accepts the explicit provider/coordinate-sharing prompt.
+visibility await owner testing. The owner explicitly approved automatic Photon
+endpoint lookup for the live account in chat; it defaults on after live sign-in
+and preserves an explicit Settings opt-out. Custom servers still require opt-in.

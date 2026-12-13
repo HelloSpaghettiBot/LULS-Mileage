@@ -31,7 +31,7 @@ card=f"""    <article id="luls-mileage" class="catalog-card app-feature" aria-la
           <a class="catalog-button secondary" href="/mileage/">Open web dashboard →</a>
           <a class="catalog-text-link" href="https://github.com/HelloSpaghettiBot/LULS-Mileage">Full source on GitHub</a>
         </div>
-        <p class="download-note">Install over your existing test version to keep saved drives. Open the app, allow permissions and sign in. Enable GPS place names when prompted to fill departure and destination automatically. The Map tab is in the bottom navigation. Debug-signed pilot build; real-drive and battery testing remain pending.</p>
+        <p class="download-note">Install over your existing test version to keep saved drives. Open the app, allow permissions and sign in. Approved live-account GPS place names fill departure and destination automatically; manage this in Settings. The Map tab is in the bottom navigation. Debug-signed pilot build; real-drive and battery testing remain pending.</p>
       </div>
       <div class="app-illustration"><img src="/downloads/luls-mileage/download-qr.png?v={a.version}" alt="Scan to download the latest LULS Mileage Android APK" width="270" height="270" style="max-width:100%;height:auto"><p>Scan with your Android phone.</p></div>
     </article>"""
