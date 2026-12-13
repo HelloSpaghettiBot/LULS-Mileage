@@ -43,6 +43,8 @@ CPUQuota=25%
 MemoryMax=512M
 NoNewPrivileges=true
 PrivateTmp=true
+PrivateIPC=true
+TemporaryFileSystem=/dev/shm:rw,nosuid,nodev,noexec,size=64M,mode=1777
 ProtectSystem=strict
 ReadWritePaths={live}/data {live}/run
 [Install]

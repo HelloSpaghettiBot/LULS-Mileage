@@ -88,3 +88,18 @@ rollback must remain compatible with the migrated schema; prefer forward fixes f
 data migrations. Never apply an untested destructive downgrade to real location
 history. Recover to a new verified database and change the app connection only
 after owner approval. No rollback modifies unrelated sites or credentials.
+
+## Database IPC isolation
+
+The live Mileage database has its own IPC namespace and a private 64 MiB tmpfs
+at `/dev/shm`. See `infra/luls-mileage-db-private-ipc.conf`; these settings are
+also included in the bootstrap database service definition. This prevents login
+session IPC cleanup for the regular runtime user from removing PostgreSQL shared
+memory. System-wide login policy and unrelated services remain unchanged.
+
+A December 12 sync HTTP 500 was caused by a missing PostgreSQL shared-memory
+segment. The service-only isolation was installed, the private database/API were
+restarted, and the public readiness endpoint again returned ready. Existing
+accounts and stored data were retained; no APK replacement is needed for this fix.
+References: [PostgreSQL IPC cleanup](https://www.postgresql.org/docs/16/kernel-resources.html#SYSTEMD-REMOVEIPC)
+and [systemd service isolation](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html).

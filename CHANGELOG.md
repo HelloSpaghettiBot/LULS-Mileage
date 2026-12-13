@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 server hotfix — December 12, 2026
+
+- Isolate the private PostgreSQL service IPC and `/dev/shm` to prevent missing shared-memory errors and sync HTTP 500 after runtime-user logout.
+- Restart only the Mileage database/API; keep accounts, data and the current APK.
+
 ## 0.1.2 development — December 12, 2026
 
 - Add OpenStreetMap route maps in Android and the user dashboard.
