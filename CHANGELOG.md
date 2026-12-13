@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.3 development — December 12, 2026
+
+- Put OpenStreetMap on Android Home and a dedicated Map tab with current GPS and drive selection.
+- Replace the technical editor with a full-screen map, editable place names, miles, date/time pickers and simple business/personal controls.
+- Add explicit opt-in GPS endpoint address fill via Photon/komoot; preserve manual labels and keep lookup separate from recording.
+- Prefill planner departure from current GPS and automatically assign the sole active vehicle to recorded drives.
+- Show synced business drives automatically on the company dashboard, including edits; keep personal drives, notes and raw routes private.
+- Include business-drive history on Android sync while preserving the older personal-history cutoff.
+- Build-only owner test release; no VPS test suites.
+
 ## 0.1.2 server hotfix — December 12, 2026
 
 - Isolate the private PostgreSQL service IPC and `/dev/shm` to prevent missing shared-memory errors and sync HTTP 500 after runtime-user logout.

@@ -31,6 +31,10 @@ class MapPlace(Strict):
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
 
+class MapReverse(Strict):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
 class MapSearch(Strict):
     query: str = Field(min_length=3, max_length=200)
 

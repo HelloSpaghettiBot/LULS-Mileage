@@ -34,9 +34,9 @@ Search/calculate are explicit user actions. The form explains that entered searc
 text goes to Photon and the chosen endpoint coordinates go to FOSSGIS, whose
 servers may log requests. The calculator never reads the user's saved drives or
 GPS. Opening a map loads visible-area tiles; the tile server can infer that area.
-Only the mileage owner can call the backend map endpoints. Company accounts
-cannot search, calculate or obtain geometry; submitted reports contain the
-business endpoints, mileage, source and round-trip flag, without route coordinates.
+Only the mileage owner can call the backend map endpoints. Company accounts cannot search, calculate or obtain geometry. Their current
+Business drives view and submitted reports contain business endpoints, mileage,
+source and round-trip flags, without private notes or route coordinates.
 
 The backend serializes provider calls, allowing at least 1.1 seconds between them,
 with a bounded 15-minute owner-scoped memory cache (128 entries). No search query
@@ -59,3 +59,18 @@ regression checks. Browser workflow tests use synthetic places and mocked tiles;
 they never crawl community tile servers. See TESTING.md for actual run results.
 The native estimate/store/backup/sync check is included in instrumentation source;
 its execution is separate from successful APK compilation.
+
+## Android 0.1.3 visible map and place-name fill
+
+Home contains a map card and the bottom navigation has Map. A foreground GPS fix
+centers the map; completed routes can be selected and opened in an editor with
+miles and native date/time pickers. The route planner prefills current departure.
+
+Automatic endpoint address lookup is disabled until the explicit phone-owner
+Photon/komoot opt-in. After approval, only the first and last accepted GPS fixes
+of completed drives are looked up. Jobs run separately from the GPS recorder;
+lookup also happens during sync/review. Empty fields are filled transactionally,
+never replacing nonempty manual labels. Two trips per lookup run, five-minute
+retry backoff, existing provider rate limits and bounded caching prevent continuous
+geocoding. Turning the setting off cancels queued lookup work. Date/time, measured
+miles and an unambiguous sole active vehicle are populated locally.

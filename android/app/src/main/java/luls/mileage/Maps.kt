@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -30,7 +31,7 @@ import java.util.UUID
 /** Only explicit search/calculate actions send the entered places, never stored GPS. */
 class MapRequests(private val context: Context, private val store: Store) {
     fun request(path: String, body: JSONObject): JSONObject {
-        require(path in setOf("/maps/search", "/maps/route"))
+        require(path in setOf("/maps/search", "/maps/route", "/maps/reverse"))
         val token = TokenVault(context).get() ?: error("Sign in to calculate road mileage. Manual entry works offline.")
         val url = store.meta("apiUrl") ?: LiveServer.API
         val connection = URI(url + path).toURL().openConnection() as HttpURLConnection
@@ -76,6 +77,7 @@ fun estimatedTrip(result: JSONObject, start: Instant, purpose: String, classific
     var searching by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(selected?.optString("label")) { selected?.let { query = it.getString("label").take(200) } }
     Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(query, { query = it.take(200); results = emptyList(); select(null) }, enabled = !busy && !searching,
@@ -112,6 +114,19 @@ fun estimatedTrip(result: JSONObject, start: Instant, purpose: String, classific
     var purpose by remember { mutableStateOf("") }
     var classification by remember { mutableStateOf("unclassified") }
     var vehicle by remember { mutableStateOf("") }
+    var gpsBusy by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        try {
+            val point = currentGps(context, store)
+            if (point != null && origin == null) {
+                origin = JSONObject().put("label", "Your GPS location").put("lat", point.getDouble("lat")).put("lon", point.getDouble("lon"))
+                if (AddressConsent.enabled(context)) {
+                    val place = withContext(Dispatchers.IO) { runCatching { requests.request("/maps/reverse", JSONObject().put("lat", point.getDouble("lat")).put("lon", point.getDouble("lon"))).optJSONObject("place") }.getOrNull() }
+                    if (origin?.optString("label") == "Your GPS location" && place != null) origin = place
+                }
+            }
+        } catch (e: Exception) { if (e is CancellationException) throw e } finally { gpsBusy = false }
+    }
     Dialog(onDismissRequest = { if (!busy) close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -119,8 +134,9 @@ fun estimatedTrip(result: JSONObject, start: Instant, purpose: String, classific
                 TextButton(enabled = !busy, onClick = close) { Text("Close") }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Where did you leave from, and where did you go? Choose each search result, then calculate driving miles.")
-                Text("Search sends entered text to Photon / komoot. Calculate sends selected locations to OSRM / FOSSGIS. Maps load OpenStreetMap tiles. Saved drives and GPS are not sent for searches.", style = MaterialTheme.typography.bodySmall)
+                Card(Modifier.fillMaxWidth()) { OpenRouteMap(result?.getJSONObject("planned_route")?.getJSONArray("geometry")?.let { JSONArray().put(it) } ?: JSONArray(), estimated = result != null, position = origin, height = 240.dp, viewKey = if (result != null) "estimate" else "departure") }
+                Text(if (gpsBusy) "Finding your GPS departure…" else "Departure uses your GPS location. Choose a destination or change either place.")
+                Text("Place search: Photon / komoot. Driving routes: OSRM / FOSSGIS. Map: OpenStreetMap.", style = MaterialTheme.typography.bodySmall)
                 PlaceSearch("Leaving from", origin, busy, requests) { origin = it; result = null }
                 PlaceSearch("Destination", destination, busy, requests) { destination = it; result = null }
                 Row { Checkbox(round, enabled = !busy, onCheckedChange = { round = it; result = null }); Text("Round trip · include the driving route back", Modifier.padding(top = 12.dp)) }
@@ -138,11 +154,11 @@ fun estimatedTrip(result: JSONObject, start: Instant, purpose: String, classific
                     Text("%.2f miles · %s".format(data.getDouble("distance_m") / 1609.344, if (round) "round trip" else "one way"), style = MaterialTheme.typography.headlineSmall)
                     Text("Out: %.2f mi%s".format(plan.getDouble("outbound_m") / 1609.344, if (round) " · Back: %.2f mi".format(plan.getDouble("return_m") / 1609.344) else ""))
                     Text("Approx. ${kotlin.math.round(plan.getDouble("duration_s") / 60).toInt()} minutes driving, excluding stops.")
-                    OpenRouteMap(JSONArray().put(plan.getJSONArray("geometry")), estimated = true)
+
                     Text(data.getString("attribution"), style = MaterialTheme.typography.bodySmall)
                     Text("Route estimate, not recorded GPS. Save only a drive you made. A round trip saves one entry including both legs.")
-                    OutlinedTextField(date, { date = it }, label = { Text("Departure date · YYYY-MM-DD") }, enabled = !busy, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(departure, { departure = it }, label = { Text("Local departure time · HH:mm") }, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                    OutlinedButton(enabled = !busy, onClick = { val day = LocalDate.parse(date); android.app.DatePickerDialog(context, { _, y, m, d -> date = LocalDate.of(y,m+1,d).toString() }, day.year, day.monthValue-1, day.dayOfMonth).show() }) { Text("Departure · " + LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy"))) }
+                    OutlinedButton(enabled = !busy, onClick = { val time = LocalTime.parse(departure); android.app.TimePickerDialog(context, { _, h, m -> departure = LocalTime.of(h,m).toString() }, time.hour, time.minute, false).show() }) { Text("Time · " + LocalTime.parse(departure).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))) }
                     OutlinedTextField(purpose, { purpose = it.take(200) }, label = { Text("Purpose") }, enabled = !busy, modifier = Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (type in listOf("unclassified", "business", "personal")) FilterChip(selected = classification == type, enabled = !busy, onClick = { classification = type }, label = { Text(if (type == "unclassified") "Review later" else type.replaceFirstChar { it.uppercase() }) }) }
                     Text("Vehicle: ${vehicles.firstOrNull { it.getString("id") == vehicle }?.getString("name") ?: "Unassigned"}")
@@ -167,16 +183,16 @@ fun estimatedTrip(result: JSONObject, start: Instant, purpose: String, classific
 }
 
 @SuppressLint("SetJavaScriptEnabled")
-@Composable fun OpenRouteMap(segments: JSONArray, estimated: Boolean) {
+@Composable fun OpenRouteMap(segments: JSONArray, estimated: Boolean, position: JSONObject? = null, height: Dp = 330.dp, viewKey: String = "route") {
     val context = LocalContext.current
-    val payload = JSONObject().put("segments", segments).put("estimated", estimated).toString()
+    val payload = JSONObject().put("segments", segments).put("estimated", estimated).put("position", position).put("viewKey", viewKey).toString()
     val view = remember {
         WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = false
             settings.allowFileAccess = false; settings.allowContentAccess = false
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            settings.userAgentString = settings.userAgentString + " LULS-Mileage/0.1.2 (+https://luls.lol/mileage/)"
+            settings.userAgentString = settings.userAgentString + " LULS-Mileage/0.1.3 (+https://luls.lol/mileage/)"
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                     val uri = request.url
@@ -197,10 +213,11 @@ fun estimatedTrip(result: JSONObject, start: Instant, purpose: String, classific
                 }
                 override fun onPageFinished(view: WebView, url: String) { view.evaluateJavascript("window.setRoute && window.setRoute(" + (view.tag as? String ?: "{}") + ");", null) }
             }
+            setOnTouchListener { v, event -> v.parent?.requestDisallowInterceptTouchEvent(event.actionMasked != android.view.MotionEvent.ACTION_UP && event.actionMasked != android.view.MotionEvent.ACTION_CANCEL); false }
             tag = payload
             loadUrl("https://appassets.androidplatform.net/maps/route-map.html")
         }
     }
-    AndroidView(factory = { view }, update = { if (it.tag != payload) { it.tag = payload; it.evaluateJavascript("window.setRoute && window.setRoute($payload);", null) } }, modifier = Modifier.fillMaxWidth().height(330.dp))
+    AndroidView(factory = { view }, update = { if (it.tag != payload) { it.tag = payload; it.evaluateJavascript("window.setRoute && window.setRoute($payload);", null) } }, modifier = Modifier.fillMaxWidth().height(height))
     DisposableEffect(view) { onDispose { view.stopLoading(); view.destroy() } }
 }

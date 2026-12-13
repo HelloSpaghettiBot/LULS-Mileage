@@ -104,3 +104,11 @@ Build-only result: Android `assembleDebug` succeeded in 3m 51s and the live Vite
 bundle succeeded. Version code 3 retains the installed package and signing
 certificate. APK SHA-256:
 `48b699025d594a4e7d6c40e38aa787e7e0028a7b3c3104166961d003acb40c03`.
+
+## 0.1.3 simplified map and company sync
+
+Per the owner's standing request, only Android APK assembly and the live Vite
+build are requested. No unit, integration, browser or emulator suites are run for
+this release. Physical GPS, automatic place lookup, manual overrides and company
+visibility await owner testing. External address lookup is disabled until the
+phone owner accepts the explicit provider/coordinate-sharing prompt.

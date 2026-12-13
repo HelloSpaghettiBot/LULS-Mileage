@@ -128,6 +128,7 @@ class RecorderService : Service(), LocationListener {
                 bearing = if (location.hasBearing()) location.bearing.toDouble() else null,
                 altitude = if (location.hasAltitude()) location.altitude else null)
             store.record(fix, engine); store.putMeta("lastFixUtc", fix.utcMs.toString())
+            if (fix.valid()) store.putMeta("mapFix", Codec.point(fix).toString())
             handler.post { showStatus() }
         }
     }

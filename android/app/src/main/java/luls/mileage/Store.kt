@@ -90,7 +90,16 @@ class Store(context: Context) : SQLiteOpenHelper(context.applicationContext, "mi
             .put("classification", "unclassified").put("provenance", "recorder").put("purpose", "")
             .put("gap_count", s.gapCount).put("short_review", s.distanceM < 804.672).put("deleted", false)
             .put("version", 1).put("server_revision", 0).put("rate", meta("rate") ?: "0")
-        saveTrip(trip)
+        val available=vehicles().filter{!it.optBoolean("archived")&&!it.optBoolean("deleted")}
+        if(available.size==1)trip.put("vehicle_id",available.single().getString("id"))
+        saveTrip(trip);AddressJobs.enqueue(appContext)
+    }
+    fun fillMissingLabels(id:String,origin:String,destination:String)=transaction{
+        val current=trips().firstOrNull{it.getString("id")==id&&!it.optBoolean("deleted")}?:return@transaction
+        val patch=JSONObject()
+        if(current.optString("origin").isBlank()&&origin.isNotBlank())patch.put("origin",origin.take(500))
+        if(current.optString("destination").isBlank()&&destination.isNotBlank())patch.put("destination",destination.take(500))
+        if(patch.length()>0)updateTrip(id,patch)
     }
     fun route(id: String): JSONArray {
         val result = JSONArray()

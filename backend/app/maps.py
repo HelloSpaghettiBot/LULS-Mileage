@@ -31,7 +31,7 @@ class MapProvider:
         self.cache = OrderedDict()
 
     def _fetch(self, url):
-        request = Request(url, headers={'User-Agent': 'LULS-Mileage/0.1.2 (+https://luls.lol/mileage/)', 'Accept': 'application/json'})
+        request = Request(url, headers={'User-Agent': 'LULS-Mileage/0.1.3 (+https://luls.lol/mileage/)', 'Accept': 'application/json'})
         with urlopen(request, timeout=18) as response:
             body = response.read(4_194_305)
             if len(body) > 4_194_304: raise ValueError('Provider response too large')
@@ -66,6 +66,10 @@ class MapProvider:
         query = ' '.join(query.split())
         if len(query) < 3: raise HTTPException(422, 'Enter at least three characters, including a city or postcode.')
         data = self._request((owner_id, 'search', query.casefold()), self.search_url + '?' + urlencode({'q':query, 'limit':5, 'lang':'en'}))
+        return {'places':self._places(data), 'attribution':'Search: Photon / komoot. Data © OpenStreetMap contributors.'}
+
+    @staticmethod
+    def _places(data):
         places = []
         try:
             for feature in data.get('features', [])[:5]:
@@ -77,7 +81,18 @@ class MapProvider:
                 if label: places.append(S.MapPlace(label=label, lat=lat, lon=lon).model_dump())
         except (KeyError, TypeError, ValueError):
             raise HTTPException(503, 'Place search returned an invalid response. Try another place.') from None
-        return {'places':places, 'attribution':'Search: Photon / komoot. Data © OpenStreetMap contributors.'}
+        return places
+
+    def reverse(self, owner_id, data):
+        lat, lon = round(data.lat, 5), round(data.lon, 5)
+        endpoint = self.search_url.rstrip('/').removesuffix('/api') + '/reverse'
+        reply = self._request((owner_id, 'reverse', lat, lon), endpoint + '?' + urlencode({'lat':lat,'lon':lon,'limit':1,'lang':'en','radius':0.2}))
+        places = self._places(reply)
+        place = places[0] if places else None
+        if place:
+            # Retain the observed GPS coordinate, not the nearby POI's center.
+            place = {**place, 'lat':data.lat, 'lon':data.lon}
+        return {'place':place, 'attribution':'Address: Photon / komoot. Data © OpenStreetMap contributors.'}
 
     def _leg(self, owner_id, a, b):
         coords = f'{a.lon:.6f},{a.lat:.6f};{b.lon:.6f},{b.lat:.6f}'

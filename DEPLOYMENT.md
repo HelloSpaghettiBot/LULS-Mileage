@@ -103,3 +103,16 @@ restarted, and the public readiness endpoint again returned ready. Existing
 accounts and stored data were retained; no APK replacement is needed for this fix.
 References: [PostgreSQL IPC cleanup](https://www.postgresql.org/docs/16/kernel-resources.html#SYSTEMD-REMOVEIPC)
 and [systemd service isolation](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html).
+
+## Company business-drive visibility (0.1.3)
+
+The company dashboard reads a dedicated owner-scoped projection of current active
+business trips. Sync commits automatically make these rows visible; no report
+submission is required. Only business-report fields are selected from JSON; notes
+and raw/planned route geometry are excluded from the projection. Reclassifying
+a trip Personal or deleting it removes it from the current company list on sync.
+Previously submitted formal reports retain their historical snapshots.
+
+GPS reverse lookup is an owner-authenticated endpoint and uses the existing
+Photon provider, cache and rate gate. Android never calls it automatically until
+the user accepts the explicit coordinate/provider-sharing prompt.

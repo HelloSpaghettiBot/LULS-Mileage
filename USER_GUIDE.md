@@ -49,8 +49,9 @@ schedules network-constrained background retries. Android controls job timing;
 offline changes stay queued. Review conflicts explicitly. The password is not saved.
 
 Open web dashboard goes to https://luls.lol/mileage/. Sign in there to review the
-same synced records, create a business report and explicitly submit it to the
-company. Disconnect removes the device token and cancels sync jobs while retaining
+same synced records. Business drives appear automatically in the company
+dashboard after sync; no separate report step is required. You can still create
+a report snapshot for formal review. Disconnect removes the device token and cancels sync jobs while retaining
 local history. Sign in again is available in Settings after an expired session.
 The company cannot remotely enable recording or read personal records/raw routes.
 
@@ -101,13 +102,41 @@ timezone and overnight ranges. Route rules match endpoint labels with determinis
 priority. Enable, preview and explicitly apply matching unclassified drives. Holiday,
 vacation, breaks, automatic learned suggestions and geofence-based rules remain planned.
 
+## GPS place names and the Android map
+
+Open **Map** in the bottom navigation, or use the OpenStreetMap card at the top
+of Home. The map shows your GPS location. Choose a drive to see its recorded
+route, then tap **Review or edit drive**. The full-screen editor shows the map,
+editable departure/destination, departure date/time, miles, type and purpose.
+Vehicle management is in Settings → Manage vehicles.
+
+Accept **Enable GPS place names** to fill departure/destination automatically
+from recorded start/end points after a drive completes. This sends only those
+GPS endpoints to Photon/komoot, which may log them; the full route and private
+notes are not sent to that service. It is off until you accept, and can be turned
+off in Settings. Missing addresses wait for internet, sign-in and provider
+availability; you can type a label at any time. Manual nonempty labels are never
+overwritten. GPS time/mileage and the sole active vehicle fill locally.
+
+A planned future destination cannot be inferred from current GPS; choose it when
+planning. The route calculator prefills departure from current GPS and provides
+a one-way/round-trip estimate. A recorded drive's destination comes from its
+actual final accepted GPS point.
+
 ## One manager account
 
 The mileage user creates a private one-day invitation in Settings. Share it directly
 with the intended manager; the app does not send email. The manager accepts it and
-chooses an email/password. Only one manager can be created for this instance.
+chooses an email/password. Only one manager can be created for this instance. The live company account is already provisioned.
 
-The mileage user filters business drives in Reports, creates a snapshot, checks it,
+The company starts on **Business drives**, which automatically lists current synced
+business drives, dates, endpoints, purposes, miles and expenses. It refreshes every
+30 seconds or on Refresh. Edits and moves to Personal/deleted update this current
+list after sync. Personal/unclassified drives, notes and route coordinates are
+excluded. Date/search filters and CSV export are available. Android Sync now also
+sends older business drives; older unsent personal history retains its upload cutoff.
+
+For formal approval, the mileage user filters business drives in Reports, creates a snapshot, checks it,
 and chooses Submit to manager. The confirmation lists the types of information
 being shared. The manager sees submitted snapshots and can download CSV, JSON, PDF
 or XLSX, approve, or return for correction with a note. Personal/unclassified trips,

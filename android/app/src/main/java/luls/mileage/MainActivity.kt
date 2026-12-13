@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -169,6 +170,7 @@ class MainActivity : ComponentActivity() {
         var editor by remember { mutableStateOf<JSONObject?>(null) }
         var showEditor by remember { mutableStateOf(false) }
         var showPlanner by remember { mutableStateOf(false) }
+        var addressPrompt by remember { mutableStateOf(false) }
         var vehicleDialog by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
         var undo by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -184,6 +186,7 @@ class MainActivity : ComponentActivity() {
         var syncStatus by remember { mutableStateOf(store.meta("syncStatus") ?: "Not connected. Recording works fully offline.") }
         var syncConflicts by remember { mutableStateOf(emptyList<Pair<String, JSONObject>>()) }
         var syncBusy by remember { mutableStateOf(false) }
+        LaunchedEffect(connected) { if (connected && !AddressConsent.decided(this@MainActivity)) addressPrompt = true }
         val scope = rememberCoroutineScope()
         fun task(block: suspend () -> Unit) { scope.launch { try { block() } catch (e: Exception) { error = e.message ?: "Action failed" } } }
         fun syncTask(block: suspend () -> Unit) {
@@ -226,8 +229,8 @@ class MainActivity : ComponentActivity() {
             withContext(Dispatchers.IO) { store.updateTrip(id, JSONObject().put("classification", type).put("provenance", "user")) }
         }
         Scaffold(topBar = { TopAppBar(title = { Text(getString(R.string.app_name)) }) },
-            bottomBar = { NavigationBar { for (name in listOf("Home", "Drives", "Reports", "Vehicles", "Settings"))
-                NavigationBarItem(selected = screen == name, onClick = { screen = name }, icon = { Text(when (name) { "Home" -> "⌂"; "Drives" -> "↗"; "Reports" -> "▤"; "Vehicles" -> "◇"; else -> "⚙" }) }, label = { Text(name) }) } }
+            bottomBar = { NavigationBar { for (name in listOf("Home", "Map", "Drives", "Reports", "Settings"))
+                NavigationBarItem(selected = screen == name, onClick = { screen = name }, icon = { Icon(painterResource(when (name) { "Home" -> R.drawable.nav_home; "Map" -> R.drawable.nav_map; "Drives" -> R.drawable.nav_drives; "Reports" -> R.drawable.nav_reports; else -> R.drawable.nav_settings }), contentDescription = null) }, label = { Text(name) }) } }
         ) { padding ->
             LazyColumn(modifier = Modifier.padding(padding).fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item { Spacer(Modifier.height(4.dp)); Text(screen, style = MaterialTheme.typography.headlineLarge) }
@@ -236,9 +239,10 @@ class MainActivity : ComponentActivity() {
                 when (screen) {
                     "Home" -> {
                         item { Text("Your miles. Your record.", style = MaterialTheme.typography.titleLarge) }
+                        item { HomeMapCard(store) { screen = "Map" } }
                         item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(if (connected) "Signed in · ${store.meta("syncUsername") ?: "Your account"}" else "Sign in to your mileage account", style = MaterialTheme.typography.titleLarge)
-                            Text(if (connected) syncStatus else "Save drives to your dashboard and share business reports with your company.")
+                            Text(if (connected) syncStatus else "Sync your records to your dashboard. Business drives are shared automatically with your company.")
                             if (!connected) Button(onClick = { error = null; showSignIn = true }) { Text("Sign in") }
                             else Button(enabled = !syncBusy, onClick = { syncTask { withContext(Dispatchers.IO) { NativeSync(this@MainActivity, store).sync() } } }) { Text("Sync now") }
                             TextButton(onClick = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LiveServer.DASHBOARD))) }) { Text("Open web dashboard") }
@@ -269,6 +273,9 @@ class MainActivity : ComponentActivity() {
                             TripCard(trip, { editor = trip; showEditor = true }, { classify(trip, it) })
                         }
                         if (visible.none { it.getString("classification") == "unclassified" }) item { Text("All caught up. New drives will appear here.") }
+                    }
+                    "Map" -> {
+                        item { DriveMap(store, visible, requestPermission = { requestSetupPermission("location") }, calculate = { if (connected) showPlanner = true else showSignIn = true }, edit = { editor = it; showEditor = true }) }
                     }
                     "Drives" -> {
                         item { OutlinedTextField(query, { query = it }, label = { Text("Search places, purpose, notes") }, modifier = Modifier.fillMaxWidth())
@@ -307,6 +314,13 @@ class MainActivity : ComponentActivity() {
                         if (vehicles.isEmpty()) item { Text("Add your first vehicle. Archived vehicles retain their history.") }
                     }
                     "Settings" -> {
+                        item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) {
+                            Text("GPS place names", style = MaterialTheme.typography.titleLarge)
+                            Text(if (AddressConsent.enabled(this@MainActivity)) "Departure and destination names fill automatically from GPS. You can edit them any time." else "Enable automatic place names to fill departure and destination from GPS.")
+                            Row { Switch(checked = AddressConsent.enabled(this@MainActivity), onCheckedChange = { if (it) addressPrompt = true else { AddressConsent.set(this@MainActivity, false); permissionRevision++ } }); Text("Automatic GPS place names", Modifier.padding(12.dp)) }
+                            TextButton(onClick = { screen = "Vehicles" }) { Text("Manage vehicles") }
+                        } } }
+
                         item { Text("Automatic recording", style = MaterialTheme.typography.titleLarge)
                             Text("Location is saved on your phone. Set up permissions and turn on recording in a few steps.")
                             Button(onClick = { openRecordingSetup() }) { Text("Set up recording") }
@@ -321,12 +335,12 @@ class MainActivity : ComponentActivity() {
                         item { Text("Employer reimbursement", style = MaterialTheme.typography.titleLarge)
                             OutlinedTextField(rate, { rate = it }, label = { Text("USD per mile for future trips") })
                             Button(onClick = { task { val value = BigDecimal(rate); require(value >= BigDecimal.ZERO && value <= BigDecimal("100") && value.scale() <= 4) { "Enter a rate between 0 and 100 with up to four decimal places." }; store.putMeta("rate", value.toPlainString()) } }) { Text("Save rate") }
-                            Text("LULS Mileage 0.1.1 · Local recordings work without an account.")
+                            Text("LULS Mileage 0.1.3 · Local recordings work without an account.")
                         }
                         item { Text("Account synchronization", style = MaterialTheme.typography.titleLarge)
                             Button(onClick = { error = null; showSignIn = true }) { Text(if (connected) "Sign in again" else "Sign in") }
                             Text(syncStatus)
-                            Text("Connect the mileage owner's account. Sync sends the history you select and its GPS routes to your server. Your manager can access only business reports you explicitly submit in the browser. Automatic sync is optional on the sign-in screen. Otherwise, tap Sync now.")
+                            Text("Connect the mileage owner's account. Sync sends the history you select and its GPS routes to your server. Your company receives business drive details automatically when synced. Personal drives, private notes and GPS routes stay private. Automatic sync is optional on the sign-in screen. Otherwise, tap Sync now.")
                             OutlinedTextField(apiUrl, { apiUrl = it }, label = { Text("HTTPS API URL ending in /api/v1") }, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(email, { email = it }, label = { Text("Username or email") }, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(password, { password = it }, label = { Text("Password (not saved)") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
@@ -360,8 +374,9 @@ class MainActivity : ComponentActivity() {
             Text("${data.getJSONArray("trips").length()} drives and ${data.getJSONArray("vehicles").length()} vehicles in this file, including any personal history and GPS routes. Missing records will be added. Existing drives and vehicles are retained. Account credentials and recorder state stay on this device. Import limit: 64 MiB per file.")
         }, confirmButton = { TextButton(onClick = { backupPreview = null; task { withContext(Dispatchers.IO) { store.restoreBackup(data) } } }) { Text("Restore missing records") } },
             dismissButton = { TextButton(onClick = { backupPreview = null }) { Text("Cancel") } }) }
+        if (addressPrompt && !showSignIn) AlertDialog(onDismissRequest = { AddressConsent.set(this@MainActivity, false); addressPrompt = false }, title = { Text("Automatic GPS place names") }, text = { Text("Fill departure and destination names automatically after drives. Only each drive's GPS start and end coordinates are sent to Photon / komoot, an OpenStreetMap address service. The service may log them. Full routes and private notes are not sent. You can edit names or turn this off in Settings.") }, confirmButton = { Button(onClick = { AddressConsent.set(this@MainActivity, true); addressPrompt = false; permissionRevision++ }) { Text("Enable GPS place names") } }, dismissButton = { TextButton(onClick = { AddressConsent.set(this@MainActivity, false); addressPrompt = false }) { Text("Not now") } })
         if (showPlanner) RoutePlanner(store, vehicles, close = { showPlanner = false }, save = { showPlanner = false })
-        if (showEditor) TripEditor(editor, vehicles, onDismiss = { showEditor = false }) { t -> task {
+        if (showEditor) DriveDetails(store, editor, vehicles, close = { showEditor = false }) { t -> task {
             withContext(Dispatchers.IO) { store.saveTrip(t) }; showEditor = false
         } }
         if (vehicleDialog) VehicleEditor({ vehicleDialog = false }) { name, details -> task {
@@ -370,97 +385,13 @@ class MainActivity : ComponentActivity() {
     }
     @Composable private fun TripCard(trip: JSONObject, open: () -> Unit, classify: (String) -> Unit) {
         Card(Modifier.fillMaxWidth().clickable(onClick = open)) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(trip.getString("started_at").take(16).replace('T', ' '), style = MaterialTheme.typography.labelLarge)
+            Text(Instant.parse(trip.getString("started_at")).atZone(ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("MMM d · h:mm a")), style = MaterialTheme.typography.labelLarge)
             Text("${trip.optString("origin").ifBlank { "Recorded start" }} → ${trip.optString("destination").ifBlank { "Recorded end" }}", style = MaterialTheme.typography.titleMedium)
             Text("%.2f mi · %s".format(tripDistance(trip).toDouble() / 1609.344, trip.getString("classification")))
             Text(trip.optString("source").replace('_', ' '), style = MaterialTheme.typography.labelSmall)
             if (trip.optInt("gap_count") > 0) Text("GPS coverage gaps: ${trip.getInt("gap_count")}. Mileage excludes missing sections.")
             Row { TextButton(onClick = { classify("business") }) { Text("Business") }; TextButton(onClick = { classify("personal") }) { Text("Personal") } }
         } }
-    }
-    @Composable private fun TripEditor(existing: JSONObject?, vehicles: List<JSONObject>, onDismiss: () -> Unit, save: (JSONObject) -> Unit) {
-        var origin by remember { mutableStateOf(existing?.optString("origin") ?: "") }
-        var destination by remember { mutableStateOf(existing?.optString("destination") ?: "") }
-        var purpose by remember { mutableStateOf(existing?.optString("purpose") ?: "") }
-        var notes by remember { mutableStateOf(existing?.optString("notes") ?: "") }
-        var meters by remember { mutableStateOf(existing?.let(::tripDistance) ?: "") }
-        var date by remember { mutableStateOf(existing?.getString("started_at") ?: Instant.now().toString()) }
-        var vehicle by remember { mutableStateOf(existing?.optString("vehicle_id") ?: "") }
-        var error by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = onDismiss, title = { Text(if (existing == null) "Add missed drive" else "Drive details") }, text = {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { Text("Distances are stored in meters. Original GPS mileage remains unchanged when corrected.") }
-                item { OutlinedTextField(origin, { origin = it }, label = { Text("Origin") }) }
-                item { OutlinedTextField(destination, { destination = it }, label = { Text("Destination") }) }
-                item { OutlinedTextField(date, { date = it }, label = { Text("Start (ISO UTC timestamp)") }) }
-                item { OutlinedTextField(meters, { meters = it }, label = { Text("Distance in meters") }) }
-                item { OutlinedTextField(purpose, { purpose = it }, label = { Text("Purpose (commuting, client visit…)") }) }
-                item { OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }) }
-                item { Text("Vehicle: ${vehicles.firstOrNull { it.getString("id") == vehicle }?.getString("name") ?: "Unassigned"}") }
-                item { TextButton(onClick = { vehicle = "" }) { Text("Clear vehicle assignment") } }
-                items(vehicles.filter { !it.optBoolean("archived") }) { v -> TextButton(onClick = { vehicle = v.getString("id") }) { Text(v.getString("name")) } }
-                if (existing != null) {
-                    item { Text("Original: ${existing.getString("measured_m")} m · ${existing.optString("source")}") }
-                    item { RoutePreview(existing) }
-                    item { TextButton(onClick = { save(JSONObject(existing.toString()).put("deleted", true).put("version", existing.optInt("version") + 1)) }) { Text("Move to deleted") } }
-                }
-                if (error.isNotBlank()) item { Text(error, color = MaterialTheme.colorScheme.error) }
-            }
-        }, confirmButton = { TextButton(onClick = {
-            try {
-                val value = BigDecimal(meters); require(value >= BigDecimal.ZERO && value <= BigDecimal("100000000") && value.scale() <= 6) { "Distance must be nonnegative with up to six decimal places" }
-                val start = Instant.parse(date)
-                val t = existing?.let { JSONObject(it.toString()) } ?: JSONObject().put("id", UUID.randomUUID().toString())
-                    .put("source", "manual").put("measured_m", "0").put("estimated_m", "0").put("classification", "unclassified")
-                    .put("provenance", "user").put("timezone", ZoneId.systemDefault().id).put("server_revision", 0)
-                    .put("rate", store.meta("rate") ?: "0").put("deleted", false).put("ended_at", start.toString())
-                if (existing != null) {
-                    val duration = Duration.between(Instant.parse(existing.getString("started_at")), Instant.parse(existing.getString("ended_at")))
-                    t.put("ended_at", start.plus(duration).toString())
-                }
-                t.put("started_at", start.toString()).put("origin", origin).put("destination", destination).put("purpose", purpose)
-                    .put("notes", notes).put("corrected_m", value.toPlainString()).put("version", (existing?.optInt("version") ?: 0) + 1)
-                t.remove("vehicle_id"); if (vehicle.isNotBlank()) t.put("vehicle_id", vehicle)
-                save(t)
-            } catch (e: Exception) { error = e.message ?: "Check the entered values" }
-        }) { Text("Save") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
-    }
-    @Composable private fun RoutePreview(trip: JSONObject) {
-        val id = trip.getString("id")
-        var showMap by remember(id) { mutableStateOf(false) }
-        trip.optJSONObject("planned_route")?.let { plan ->
-            Text(if (plan.optBoolean("round_trip")) "Saved round-trip road estimate" else "Saved one-way road estimate")
-            Text("Estimated route · ${plan.optString("provider")}")
-            if (showMap) OpenRouteMap(org.json.JSONArray().put(plan.getJSONArray("geometry")), estimated = true)
-            else TextButton(onClick = { showMap = true }) { Text("Show route map") }
-            Text("Opening the map loads visible-area OpenStreetMap tiles.", style = MaterialTheme.typography.bodySmall)
-            return
-        }
-        var points by remember(id) { mutableStateOf(emptyList<JSONObject>()) }
-        LaunchedEffect(id) { withContext(Dispatchers.IO) { val a = store.route(id); points = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optBoolean("accepted") } } }
-        if (points.size < 2) { Text("No recorded route for this drive."); return }
-        val minX = points.minOf { it.getDouble("lon") }; val maxX = points.maxOf { it.getDouble("lon") }
-        val minY = points.minOf { it.getDouble("lat") }; val maxY = points.maxOf { it.getDouble("lat") }
-        Canvas(Modifier.fillMaxWidth().height(160.dp)) {
-            fun xy(p: JSONObject) = Offset(((p.getDouble("lon") - minX) / (maxX - minX).coerceAtLeast(0.0001) * size.width).toFloat(),
-                (size.height - (p.getDouble("lat") - minY) / (maxY - minY).coerceAtLeast(0.0001) * size.height).toFloat())
-            for ((a, b) in points.zipWithNext()) {
-                val flags = b.getJSONArray("flags").toString()
-                if (!flags.contains("coverage_gap") && !flags.contains("recovered_without_bridge")) drawLine(Color(0xFF00856A), xy(a), xy(b), 5f)
-            }
-        }
-        Text("Local route preview · GPS gaps are left unconnected")
-        if (showMap) {
-            val segments = org.json.JSONArray(); var segment = org.json.JSONArray()
-            for (point in points) {
-                val flags = point.getJSONArray("flags").toString()
-                if (segment.length() > 0 && (flags.contains("coverage_gap") || flags.contains("recovered_without_bridge"))) { segments.put(segment); segment = org.json.JSONArray() }
-                segment.put(org.json.JSONArray().put(point.getDouble("lon")).put(point.getDouble("lat")))
-            }
-            if (segment.length() > 0) segments.put(segment)
-            OpenRouteMap(segments, estimated = false)
-        } else TextButton(onClick = { showMap = true }) { Text("Show route map") }
-        Text("Opening the map loads visible-area OpenStreetMap tiles. Your recorded GPS is not sent to the route calculator.", style = MaterialTheme.typography.bodySmall)
     }
     @Composable private fun VehicleEditor(dismiss: () -> Unit, save: (String, String) -> Unit) {
         var name by remember { mutableStateOf("") }; var details by remember { mutableStateOf("") }

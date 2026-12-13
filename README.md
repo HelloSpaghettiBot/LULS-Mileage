@@ -2,9 +2,9 @@
 
 A private mileage logbook for **one mileage user and one invited manager**.
 Android records drives locally. The browser manages records and reports. The
-manager can review only business-report snapshots explicitly submitted by the
-mileage user; personal drives, raw GPS routes, private notes and draft reports
-are outside the manager's access.
+company sees synced business-drive details automatically, plus submitted report
+snapshots for formal review. Personal drives, raw GPS routes, private notes and
+draft reports remain private.
 
 **Development preview, not a production release.** See
 [implementation status](IMPLEMENTATION_STATUS.md) and [actual verification](TESTING.md).
@@ -24,7 +24,7 @@ Use the separately supplied live user/company credentials; none are in this repo
 | Optional account sync | User sign-in, explicit Sync now, opt-in Android retry jobs | Launch/focus/reconnection retries |
 | CSV/JSON local export | Implemented | Implemented |
 | PDF/XLSX business reports | Offline business PDF; XLSX via browser | Implemented API exports |
-| Manager approval | Via browser | Submitted reports only |
+| Business sharing | Business details shared when synced | Company Business drives view; report approval remains separate |
 
 iPhone users use Safari, optionally Add to Home Screen. Browsers cannot provide
 automatic background recording. No iOS application or Apple developer account

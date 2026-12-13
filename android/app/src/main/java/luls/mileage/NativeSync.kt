@@ -87,7 +87,8 @@ class NativeSync(private val context: Context, private val store: Store) {
         }
         store.putMeta("syncUsername", email.trim()); vault.save(login.getString("access_token")); store.putMeta("syncAccount", login.getString("id"))
         store.putMeta("syncSince", if (uploadExisting) "1970-01-01T00:00:00Z" else store.meta("syncSince") ?: Instant.now().toString())
-        store.putMeta("syncStatus", "Connected. Sync explicitly uploads the history you selected and its recorded routes.")
+        store.putMeta("syncStatus", "Connected. Sync shares business drives with your company and keeps personal records private.")
+        AddressJobs.enqueue(context)
     }
     private fun tripPayload(t: JSONObject) = JSONObject(t.toString()).also { it.remove("server_revision"); it.remove("version") }
     private fun key(kind: String, id: String) = "$kind:$id"
@@ -132,6 +133,7 @@ class NativeSync(private val context: Context, private val store: Store) {
         }
     }
     private fun synchronizeHistory() {
+        AutoAddresses(context, store).fillMissing(2)
         for (v in store.vehicles()) if (v.toString() != store.meta("vehicleSynced:${v.getString("id")}"))
             publish("vehicle", v.getString("id"), v, store.meta("vehicleRevision:${v.getString("id")}")?.toIntOrNull() ?: 0)
         val since = Instant.parse(store.meta("syncSince") ?: Instant.now().toString())
@@ -141,7 +143,7 @@ class NativeSync(private val context: Context, private val store: Store) {
         }
         for ((id, operation, base) in pending) {
             val t = store.trips().first { it.getString("id") == id }
-            if (Instant.parse(t.getString("started_at")) < since) continue
+            if (Instant.parse(t.getString("started_at")) < since && t.optString("classification") != "business" && t.optInt("server_revision") == 0) continue
             publish("trip", id, tripPayload(t), base, operation)
         }
         for (t in store.trips().filter { it.optInt("server_revision") > 0 && Instant.parse(it.getString("started_at")) >= since }) {
@@ -182,11 +184,11 @@ class NativeSync(private val context: Context, private val store: Store) {
             more = page.getBoolean("has_more")
         }
         val cutoff = Instant.parse(store.meta("syncSince") ?: "1970-01-01T00:00:00Z")
-        val queued = store.trips().filter { Instant.parse(it.getString("started_at")) >= cutoff }.any { trip ->
+        val queued = store.trips().filter { Instant.parse(it.getString("started_at")) >= cutoff || it.optString("classification") == "business" || it.optInt("server_revision") > 0 }.any { trip ->
             store.readableDatabase.rawQuery("SELECT 1 FROM outbox WHERE resource_id=?", arrayOf(trip.getString("id"))).use { it.moveToFirst() }
         }
         store.putMeta("lastSync", Instant.now().toString())
-        store.putMeta("syncStatus", if (queued) "New edits are queued. Tap Sync now to send them." else "Up to date. Local history before your upload cutoff stays on this device.")
+        store.putMeta("syncStatus", if (queued) "New edits are queued. Tap Sync now to send them." else "Up to date. Business drives are available to your company. Older personal history stays on this device.")
     }
     fun conflicts(): List<Pair<String, JSONObject>> = store.readableDatabase.rawQuery("SELECT key,value FROM meta WHERE key LIKE 'conflict:%'", null).use { c ->
         buildList { while (c.moveToNext()) add(c.getString(0) to JSONObject(c.getString(1))) }

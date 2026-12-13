@@ -17,10 +17,11 @@ development iteration, with real code and tests rather than a mock/scaffold.
 | Durable Android observation/session SQL commits | implemented | WAL/FULL transactions; instrumentation required |
 | Android permissions, visible location service, activity/fallback integration | implemented | Build/device verification in progress |
 | Native local review/manual entry/edit/vehicles/CSV/PDF/JSON restore | implemented | APK build passed; runtime and physical interaction checks pending |
-| OpenStreetMap routes, road-mileage and round-trip calculator | implemented | Android/dashboard 0.1.2; owner requested build/publication without VPS tests |
+| OpenStreetMap routes, road-mileage and round-trip calculator | implemented | Android/dashboard 0.1.3: visible map, GPS place-name opt-in, editable miles/date/time; build-only owner testing |
 | Native sign-in, Keystore, opt-in automatic sync and conflicts | implemented; runtime verification pending | Public endpoint configured; credentials omitted; 10 native workflow checks prepared; prior emulator startup timed out; owner stopped VPS tests |
 | Backend auth, usernames, one manager, device revocation | automated-tested | 20 checks passed on SQLite and PostgreSQL 16.16; both live roles verified over HTTPS |
 | Backend sync replay/conflicts/tombstones/route identity | automated-tested | Integration tests; long-term retention/compaction planned |
+| Automatic company business-drive view | implemented | Synced business details are immediately visible; personal drives/notes/routes excluded; owner testing |
 | Report snapshots, manager sharing/review, CSV/PDF/XLSX/JSON | automated-tested | Authorization, immutability and export checks |
 | Transactional merge/proportional split | automated-tested | Conservation and idempotency; exact GPS split planned |
 | Browser management, forms, filters, gestures, reports | implemented | Type check, production bundle and both Chromium E2E workflows passed |

@@ -11,6 +11,7 @@ import os
 import secrets
 import time
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
@@ -56,7 +57,7 @@ def create_app(settings=None):
         @event.listens_for(db_engine, 'connect')
         def foreign_keys(connection, _): connection.execute('PRAGMA foreign_keys=ON')
     if cfg.development: M.Base.metadata.create_all(db_engine)
-    app = FastAPI(title='LULS Mileage', version='0.1.2')
+    app = FastAPI(title='LULS Mileage', version='0.1.3')
     app.state.maps = MapProvider(cfg.map_search_url, cfg.map_route_url)
     app.state.engine = db_engine
     app.state.sessions = sessionmaker(db_engine, expire_on_commit=False)
@@ -158,12 +159,16 @@ def create_app(settings=None):
     def map_search(data: S.MapSearch, account: M.Account = Depends(owner)):
         return app.state.maps.search(account.id, data.query)
 
+    @app.post('/api/v1/maps/reverse')
+    def map_reverse(data: S.MapReverse, account: M.Account = Depends(owner)):
+        return app.state.maps.reverse(account.id, data)
+
     @app.post('/api/v1/maps/route')
     def map_route(data: S.MapRouteRequest, account: M.Account = Depends(owner)):
         return app.state.maps.route(account.id, data)
 
     @app.get('/api/v1/health')
-    def health(): return {'status': 'ok', 'version': '0.1.2'}
+    def health(): return {'status': 'ok', 'version': '0.1.3'}
 
     @app.get('/api/v1/ready')
     def ready(session: DBSession = Depends(db)):
@@ -341,6 +346,36 @@ def create_app(settings=None):
             trips.append((row.payload, row.revision))
         report = M.Report(id=str(uuid4()), owner_id=account.id, title=data.title, snapshot=snapshot(trips))
         session.add(report); session.commit(); return report_json(report)
+
+    @app.get('/api/v1/company/drives')
+    def company_drives(from_date: date | None = None, through_date: date | None = None,
+                       timezone_name: str = Query('UTC', max_length=100), q: str = Query('', max_length=200),
+                       offset: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=500),
+                       account: M.Account = Depends(authenticated), session: DBSession = Depends(db)):
+        # Sync commits make active business rows visible immediately. No report step.
+        owner_id = account.id if account.role == 'owner' else account.managed_owner_id
+        if not owner_id: raise HTTPException(403, 'Linked company account required')
+        try: zone = ZoneInfo(timezone_name)
+        except Exception: raise HTTPException(422, 'Unknown timezone') from None
+        if from_date and through_date and from_date > through_date: raise HTTPException(422, 'From date must precede through date')
+        fields = ('started_at','origin','destination','purpose','vehicle_id','source','measured_m','estimated_m','corrected_m','rate','parking_minor','tolls_minor','gap_count')
+        # Project only business-report fields. Never select notes or route geometry.
+        query = select(M.Record.id, M.Record.revision, *[M.Record.payload[k].as_string().label(k) for k in fields],
+                       M.Record.payload['planned_route']['round_trip'].as_boolean().label('round_trip')).where(
+                       M.Record.owner_id == owner_id, M.Record.kind == 'trip', M.Record.deleted.is_(False),
+                       M.Record.payload['classification'].as_string() == 'business').order_by(M.Record.payload['started_at'].as_string().desc(), M.Record.id)
+        trips = []
+        for row in session.execute(query).mappings():
+            day = datetime.fromisoformat(row['started_at'].replace('Z','+00:00')).astimezone(zone).date()
+            if (from_date and day < from_date) or (through_date and day > through_date): continue
+            if q and q.casefold() not in ' '.join(str(row[k] or '') for k in ('origin','destination','purpose')).casefold(): continue
+            payload = {'id':row['id'], **{key:row[key] for key in fields if row[key] is not None},
+                       'planned_route':{'round_trip':bool(row['round_trip'])}}
+            for key in ('parking_minor','tolls_minor','gap_count'): payload[key] = int(payload.get(key) or 0)
+            trips.append((payload,row['revision']))
+        data = snapshot(trips)
+        count = len(data['rows']); data['rows'] = data['rows'][offset:offset+limit]
+        return {'snapshot':data, 'total_count':count, 'has_more':offset+limit<count, 'offset':offset, 'updated_at':M.now()}
 
     @app.get('/api/v1/reports')
     def reports(account: M.Account = Depends(authenticated), session: DBSession = Depends(db)):

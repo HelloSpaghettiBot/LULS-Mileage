@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
             OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = !busy)
             Row { Checkbox(checked = history, onCheckedChange = { history = it }, enabled = !busy); Text("Include existing drives and their GPS routes when syncing") }
             Row { Checkbox(checked = automatic, onCheckedChange = { automatic = it }, enabled = !busy); Text("Automatically sync future drives and their GPS routes to my dashboard") }
-            Text("Leave both off to sign in without uploading. Sync now sends new drives when you choose. Your company sees only business reports you submit.")
+            Text("Leave both off to sign in without uploading. Sync now sends new drives when you choose. When you sync, business drives are shared with your company automatically. Personal drives, private notes and GPS routes remain private.")
             if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
         }
     }, confirmButton = { Button(enabled = !busy && username.isNotBlank() && password.isNotEmpty(), onClick = { submit(username.trim(), password, history, automatic) }) { Text(if (busy) "Signing in…" else "Sign in") } },
