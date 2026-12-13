@@ -27,13 +27,13 @@ card=f"""    <article id="luls-mileage" class="catalog-card app-feature" aria-la
         <p class="feature-lead">Your drives, your dashboard, your business reports.</p>
         <p>Record drives automatically or manually, view routes on OpenStreetMap, or calculate driving mileage from leaving and destination places with a round-trip option. Guided permissions and user sign-in connect your phone to your web dashboard. Choose whether to sync existing history or enable automatic future-drive sync. Company access is limited to business reports you submit.</p>
         <div class="catalog-actions">
-          <a class="catalog-button" href="/downloads/luls-mileage/LULS-Mileage-latest.apk" download="LULS-Mileage-{a.version}-debug.apk">Download Android APK ↓</a>
+          <a class="catalog-button" href="/downloads/luls-mileage/{name}" download="LULS-Mileage-{a.version}-debug.apk">Download Android APK ↓</a>
           <a class="catalog-button secondary" href="/mileage/">Open web dashboard →</a>
           <a class="catalog-text-link" href="https://github.com/HelloSpaghettiBot/LULS-Mileage">Full source on GitHub</a>
         </div>
         <p class="download-note">Install over your existing test version to keep saved drives. Open the app, allow permissions, then sign in with your assigned user account. Debug-signed pilot build; real-drive and battery testing remain pending.</p>
       </div>
-      <div class="app-illustration"><img src="/downloads/luls-mileage/download-qr.png" alt="Scan to download the latest LULS Mileage Android APK" width="270" height="270" style="max-width:100%;height:auto"><p>Scan with your Android phone.</p></div>
+      <div class="app-illustration"><img src="/downloads/luls-mileage/download-qr.png?v={a.version}" alt="Scan to download the latest LULS Mileage Android APK" width="270" height="270" style="max-width:100%;height:auto"><p>Scan with your Android phone.</p></div>
     </article>"""
 updated=apps.with_name('index.html.mileage-pending');updated.write_text(pattern.sub(lambda _:card,text,count=1));updated.chmod(0o644);updated.replace(apps)
 print('Updated Apps APK, dashboard/source links and QR; sha256='+a.sha256)

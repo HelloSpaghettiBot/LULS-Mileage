@@ -19,7 +19,7 @@ Use the separately supplied live user/company credentials; none are in this repo
 | Automatic drive state machine | Implemented; physical validation required | Unsupported |
 | Screen-locked recording | Native foreground service; device testing required | Unsupported |
 | Manual entry, classification, edits, vehicles | Implemented | Implemented |
-| Road-mileage calculator, round trips and OSM route maps | Implemented; 0.1.2 owner testing requested | Implemented; owner testing requested |
+| Road-mileage calculator, round trips and OSM route maps | Implemented in 0.1.2; owner testing requested | Implemented; owner testing requested |
 | Local offline records | SQLite | IndexedDB + cached app shell |
 | Optional account sync | User sign-in, explicit Sync now, opt-in Android retry jobs | Launch/focus/reconnection retries |
 | CSV/JSON local export | Implemented | Implemented |

@@ -1,0 +1,23 @@
+{
+  "version": "0.1.2",
+  "date": "2026-12-12",
+  "android_build": "assembleDebug succeeded",
+  "web_build": "Vite live build succeeded",
+  "apk_sha256": "48b699025d594a4e7d6c40e38aa787e7e0028a7b3c3104166961d003acb40c03",
+  "signing_certificate_matches_previous": true,
+  "test_suites": "stopped at owner request; no 0.1.2 passing result claimed",
+  "physical_map_and_route_test": "pending owner",
+  "new_features": [
+    "OSM route maps",
+    "leaving/destination place search",
+    "road-mileage calculator",
+    "separate outbound/return routing",
+    "explicit estimated-drive save and sync"
+  ],
+  "providers": [
+    "OpenStreetMap tiles",
+    "Photon / komoot search",
+    "OSRM / FOSSGIS driving routes"
+  ],
+  "live_credentials_in_source": false
+}

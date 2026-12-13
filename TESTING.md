@@ -99,3 +99,8 @@ The prior 0.1.1 software emulator timed out during startup, before app workflow
 checks ran. The owner physically confirmed 0.1.1 installation, permissions and login.
 Version 0.1.2 uses Android APK assembly and the live Vite build only; phone/map
 acceptance testing belongs to the owner. Prior test counts above describe 0.1.1.
+
+Build-only result: Android `assembleDebug` succeeded in 3m 51s and the live Vite
+bundle succeeded. Version code 3 retains the installed package and signing
+certificate. APK SHA-256:
+`48b699025d594a4e7d6c40e38aa787e7e0028a7b3c3104166961d003acb40c03`.
