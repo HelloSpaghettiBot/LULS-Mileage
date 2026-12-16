@@ -9,15 +9,17 @@ import java.io.ByteArrayOutputStream
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
-/** Offline business snapshot: never includes private notes or raw coordinates. */
+/** Entirely local business report, excluding personal drives, notes and coordinates. */
 object LocalReports {
-    fun minor(t: JSONObject): Long = Reporting.reimbursementMinor(tripDistance(t), t.optString("rate", "0")) +
-        t.optLong("parking_minor") + t.optLong("tolls_minor")
+    fun mileageMinor(t: JSONObject): Long = Reporting.reimbursementMinor(tripDistance(t), t.optString("rate", "0"))
+    fun minor(t: JSONObject): Long = mileageMinor(t) + t.optLong("parking_minor") + t.optLong("tolls_minor")
     private fun money(cents: Long) = "$" + BigDecimal.valueOf(cents, 2).setScale(2).toPlainString()
-    private fun miles(t: JSONObject) = tripDistance(t).toBigDecimal().divide(BigDecimal("1609.344"), 2, RoundingMode.HALF_UP).toPlainString()
+    private fun miles(meters: BigDecimal) = meters.divide(BigDecimal("1609.344"), 2, RoundingMode.HALF_UP).toPlainString()
     fun pdf(input: List<JSONObject>, period: String): ByteArray {
-        val trips = input.filter { !it.optBoolean("deleted") && it.optString("classification") == "business" }
+        val trips = input.filter { !it.optBoolean("deleted") && it.optString("classification") == "business" }.sortedBy { it.getString("started_at") }
         require(trips.isNotEmpty()) { "There are no business drives in this report period" }
         val doc = PdfDocument()
         try {
@@ -27,25 +29,44 @@ object LocalReports {
             fun nextPage() {
                 page?.let { doc.finishPage(it) }
                 number++; page = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, number).create())
-                y = 44f; paint.typeface = Typeface.DEFAULT_BOLD; paint.textSize = 17f; text("LULS Mileage · Business report")
+                y = 42f; paint.typeface = Typeface.DEFAULT_BOLD; paint.textSize = 17f; text("LULS Mileage · Business report")
                 paint.typeface = Typeface.DEFAULT; paint.textSize = 10f
-                y += 22; text(period.take(100)); y += 16; text("Generated ${Instant.now()} · Page $number")
-                y += 22; text("${trips.size} drives · Reimbursement and expenses: ${money(trips.sumOf(::minor))}")
-                y += 20; text("Date / route / purpose                                         Miles       Amount")
+                y += 20; text("Generated ${Instant.now()} · Page $number")
                 y += 18
             }
-            nextPage()
-            for (trip in trips.sortedBy { it.getString("started_at") }) {
-                if (y > 735f) nextPage()
-                text(trip.getString("started_at").take(16).replace('T', ' '))
-                text(miles(trip), 420f); text(money(minor(trip)), 490f)
-                y += 15; text((trip.optString("origin").ifBlank { "Recorded start" } + " → " + trip.optString("destination").ifBlank { "Recorded end" }).take(82))
-                y += 15; text(((if (trip.optString("source") == "estimated") "[Estimate] " else "") + (if (trip.optJSONObject("planned_route")?.optBoolean("round_trip") == true) "[Round trip] " else "") + trip.optString("purpose").ifBlank { "No purpose entered" }).take(82))
-                y += 18
+            fun line(value: String) {
+                // Wrap by rendered width, preserving long place names and purposes.
+                var remaining = value.replace('\n', ' ').replace('\r', ' ')
+                do {
+                    if (y > 780f) nextPage()
+                    val count = paint.breakText(remaining, true, 523f, null).coerceAtLeast(1).coerceAtMost(remaining.length)
+                    val space = if (count < remaining.length) remaining.lastIndexOf(' ', count) else -1
+                    val end = if (space > count / 2) space else count
+                    text(remaining.take(end)); y += 15; remaining = remaining.drop(end).trimStart()
+                } while (remaining.isNotEmpty())
             }
-            if (y > 735f) nextPage()
-            y += 10; text("Employer reimbursement estimate; classification does not establish tax eligibility.")
-            y += 15; text("GPS gaps are excluded from measured mileage. Corrected distance is used when supplied.")
+            nextPage(); line("Period: $period")
+            val meters = trips.fold(BigDecimal.ZERO) { total, t -> total + tripDistance(t).toBigDecimal() }
+            line("${trips.size} business drives · ${miles(meters)} total miles")
+            line("Mileage reimbursement: ${money(trips.sumOf(::mileageMinor))}")
+            line("Parking: ${money(trips.sumOf { it.optLong("parking_minor") })} · Tolls: ${money(trips.sumOf { it.optLong("tolls_minor") })}")
+            paint.typeface = Typeface.DEFAULT_BOLD; line("TOTAL REIMBURSEMENT: ${money(trips.sumOf(::minor))}"); paint.typeface = Typeface.DEFAULT
+            line("Amounts use each drive's saved USD/mile rate; each mileage amount rounds to cents.")
+            val dateFormat = DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a z").withZone(ZoneId.systemDefault())
+            for ((index, trip) in trips.withIndex()) {
+                if (y > 660f) nextPage()
+                y += 12; paint.typeface = Typeface.DEFAULT_BOLD
+                line("Drive ${index+1} · ${dateFormat.format(Instant.parse(trip.getString("started_at")))}")
+                paint.typeface = Typeface.DEFAULT
+                line("To: ${dateFormat.format(Instant.parse(trip.getString("ended_at")))}")
+                line("${trip.optString("origin").ifBlank { "Recorded start" }} → ${trip.optString("destination").ifBlank { "Recorded end" }}")
+                line("Purpose: ${trip.optString("purpose").ifBlank { "Not entered" }}")
+                line("${miles(tripDistance(trip).toBigDecimal())} miles × $${trip.optString("rate", "0")}/mile = ${money(mileageMinor(trip))}")
+                line("Parking ${money(trip.optLong("parking_minor"))} + Tolls ${money(trip.optLong("tolls_minor"))} · Total ${money(minor(trip))}")
+                line("Source: ${trip.optString("source").replace('_', ' ')}${if (trip.optJSONObject("planned_route")?.optBoolean("round_trip") == true) " · Round trip (both legs included)" else ""}")
+            }
+            y += 12; line("Employer reimbursement estimate; classification does not establish tax eligibility.")
+            line("Corrected distance is used when supplied. GPS coverage gaps are excluded.")
             doc.finishPage(page!!)
             return ByteArrayOutputStream().use { doc.writeTo(it); it.toByteArray() }
         } finally { doc.close() }

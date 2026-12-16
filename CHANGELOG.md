@@ -1,3 +1,15 @@
+# 0.2.0 — Local mileage and PDF reimbursement reports
+
+- Remove accounts, login, sync, company dashboard and the VPS backend.
+- Keep existing Android local records and signing identity on upgrade.
+- Call map providers directly, including independent return legs and GPS endpoint names.
+- Add PDF mileage/rate/parking/toll breakdowns and totals, generated locally.
+- Add editable saved employer rates, parking and tolls in Android drive details.
+- Static browser logbook, cached app shell and local records with no private API calls.
+- Preserve JSON/CSV exports and business-report privacy.
+
+Physical drive accuracy and battery testing remain pending.
+
 # Changelog
 
 ## 0.1.3 — December 12, 2026

@@ -28,30 +28,95 @@ import java.net.URI
 import java.time.*
 import java.util.UUID
 
-/** Only explicit search/calculate actions send the entered places, never stored GPS. */
+/** Direct public providers, no account, cookies or private API. Serialized and cached. */
 class MapRequests(private val context: Context, private val store: Store) {
-    fun request(path: String, body: JSONObject): JSONObject {
-        require(path in setOf("/maps/search", "/maps/route", "/maps/reverse"))
-        val token = TokenVault(context).get() ?: error("Sign in to calculate road mileage. Manual entry works offline.")
-        val url = store.meta("apiUrl") ?: LiveServer.API
-        val connection = URI(url + path).toURL().openConnection() as HttpURLConnection
-        connection.connectTimeout = 10000; connection.readTimeout = 55000
-        connection.requestMethod = "POST"; connection.doOutput = true; connection.instanceFollowRedirects = false
-        connection.setRequestProperty("Content-Type", "application/json")
-        connection.setRequestProperty("Authorization", "Bearer $token")
+    companion object {
+        private val lock = java.util.concurrent.locks.ReentrantLock()
+        private var nextRequest = 0L
+        private val cache = object : LinkedHashMap<String, Pair<Long, JSONObject>>(128, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, JSONObject>>?) = size > 128
+        }
+    }
+    private fun fetch(url: String): JSONObject {
+        lock.lock()
         try {
-            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val text = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { reader ->
-                val result = StringBuilder(); val chunk = CharArray(8192)
-                while (true) { val n = reader.read(chunk); if (n < 0) break; result.append(chunk, 0, n); require(result.length <= 2_097_152) { "Map response exceeds limit" } }
-                result.toString()
-            } ?: "{}"
-            val result = JSONObject(text)
-            if (code == 401) error("Sign in again to use the map calculator.")
-            if (code !in 200..299) error(result.optString("detail").takeIf { it.isNotBlank() && it.length < 300 } ?: "Map request failed ($code). Try again or enter mileage manually.")
-            return result
-        } finally { connection.disconnect() }
+            val now = android.os.SystemClock.elapsedRealtime()
+            cache[url]?.let { if (it.first > now) return JSONObject(it.second.toString()) }
+            Thread.sleep((nextRequest - now).coerceAtLeast(0))
+            val connection = URI(url).toURL().openConnection() as HttpURLConnection
+            connection.connectTimeout = 15000; connection.readTimeout = 25000
+            connection.instanceFollowRedirects = false
+            connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("User-Agent", "LULS-Mileage/0.2.0 (+https://luls.lol/mileage/)")
+            try {
+                require(connection.responseCode in 200..299) { "Map service unavailable. Try again later or enter miles manually." }
+                val text = connection.inputStream.use { input ->
+                    val buffer = java.io.ByteArrayOutputStream(); val chunk = ByteArray(8192)
+                    while (true) { val n = input.read(chunk); if (n < 0) break; require(buffer.size() + n <= 4_194_304) { "Map response too large" }; buffer.write(chunk, 0, n) }
+                    buffer.toString("UTF-8")
+                }
+                return JSONObject(text).also { cache[url] = (android.os.SystemClock.elapsedRealtime() + 900_000) to JSONObject(it.toString()) }
+            } finally { nextRequest = android.os.SystemClock.elapsedRealtime() + 1100; connection.disconnect() }
+        } finally { lock.unlock() }
+    }
+    private fun validPoint(p: JSONObject): JSONObject {
+        val lat = p.getDouble("lat"); val lon = p.getDouble("lon")
+        require(lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0) { "Invalid map location" }
+        return p
+    }
+    private fun places(data: JSONObject): JSONArray {
+        val result = JSONArray(); val features = data.optJSONArray("features") ?: return result
+        for (i in 0 until minOf(5, features.length())) {
+            val feature = features.getJSONObject(i); val props = feature.getJSONObject("properties")
+            val coordinates = feature.getJSONObject("geometry").getJSONArray("coordinates")
+            val street = listOf("housenumber", "street").map { props.optString(it) }.filter { it.isNotBlank() }.joinToString(" ")
+            val city = listOf("city", "town", "village").map { props.optString(it) }.firstOrNull { it.isNotBlank() } ?: ""
+            val label = (listOf(props.optString("name"), street, city) + listOf("state", "postcode", "country").map { props.optString(it) }).filter { it.isNotBlank() }.distinct().joinToString(", ").take(500)
+            if (label.isNotBlank()) result.put(validPoint(JSONObject().put("label", label).put("lon", coordinates.getDouble(0)).put("lat", coordinates.getDouble(1))))
+        }
+        return result
+    }
+    private fun leg(a: JSONObject, b: JSONObject): JSONObject {
+        validPoint(a); validPoint(b)
+        fun point(p: JSONObject) = String.format(java.util.Locale.US, "%.6f,%.6f", p.getDouble("lon"), p.getDouble("lat"))
+        val data = fetch("https://routing.openstreetmap.de/routed-car/route/v1/driving/" + point(a) + ";" + point(b) + "?overview=full&geometries=geojson&steps=false")
+        require(data.optString("code") == "Ok" && (data.optJSONArray("routes")?.length() ?: 0) > 0) { "No driving route found. Choose nearby road locations or enter miles manually." }
+        val route = data.getJSONArray("routes").getJSONObject(0)
+        val meters = route.getDouble("distance"); val seconds = route.getDouble("duration")
+        require(meters.isFinite() && meters > 0 && meters <= 100_000_000 && seconds.isFinite() && seconds > 0 && seconds <= 31_536_000) { "Invalid driving route" }
+        val points = route.getJSONObject("geometry").getJSONArray("coordinates"); require(points.length() >= 2)
+        val stride = maxOf(1, kotlin.math.ceil((points.length()-1)/1999.0).toInt()); val geometry = JSONArray()
+        fun append(i: Int) { val p = points.getJSONArray(i); require(p.length() == 2); validPoint(JSONObject().put("lon", p.getDouble(0)).put("lat", p.getDouble(1))); geometry.put(p) }
+        for (i in 0 until points.length() step stride) append(i)
+        if ((points.length()-1) % stride != 0) append(points.length()-1)
+        return JSONObject().put("distance", java.math.BigDecimal.valueOf(meters).setScale(3, java.math.RoundingMode.HALF_UP).toPlainString()).put("duration", seconds).put("geometry", geometry)
+    }
+    fun request(path: String, body: JSONObject): JSONObject {
+        return when (path) {
+            "/maps/search" -> {
+                val query = body.getString("query").trim(); require(query.length in 3..200) { "Enter an address and city (3–200 characters)." }
+                JSONObject().put("places", places(fetch("https://photon.komoot.io/api/?q=" + java.net.URLEncoder.encode(query, "UTF-8") + "&limit=5&lang=en")))
+            }
+            "/maps/reverse" -> {
+                validPoint(body)
+                val found = places(fetch("https://photon.komoot.io/reverse?lat=${body.getDouble("lat")}&lon=${body.getDouble("lon")}&limit=1&lang=en&radius=0.2"))
+                JSONObject().put("place", if (found.length() == 0) JSONObject.NULL else found.getJSONObject(0).put("lat", body.getDouble("lat")).put("lon", body.getDouble("lon")))
+            }
+            "/maps/route" -> {
+                val a = validPoint(body.getJSONObject("origin")); val b = validPoint(body.getJSONObject("destination")); val round = body.optBoolean("round_trip")
+                require(kotlin.math.abs(a.getDouble("lat") - b.getDouble("lat")) + kotlin.math.abs(a.getDouble("lon") - b.getDouble("lon")) >= 0.000001) { "Choose different departure and destination places." }
+                val out = leg(a, b); val back = if (round) leg(b, a) else null
+                val geometry = out.getJSONArray("geometry"); back?.getJSONArray("geometry")?.let { for (i in 0 until it.length()) geometry.put(it.getJSONArray(i)) }
+                val total = out.getString("distance").toBigDecimal() + (back?.getString("distance") ?: "0").toBigDecimal()
+                require(total <= "100000000".toBigDecimal())
+                val plan = JSONObject().put("origin", a).put("destination", b).put("round_trip", round).put("provider", "OSRM / FOSSGIS")
+                    .put("outbound_m", out.getString("distance")).put("return_m", back?.getString("distance") ?: "0")
+                    .put("duration_s", kotlin.math.round(out.getDouble("duration") + (back?.getDouble("duration") ?: 0.0)).toLong())
+                    .put("geometry", geometry).put("calculated_at", Instant.now().toString())
+                JSONObject().put("distance_m", total.toPlainString()).put("planned_route", plan).put("attribution", "Driving route: OSRM / FOSSGIS. Data © OpenStreetMap contributors.")
+            }
+            else -> error("Unsupported map action")
+        }
     }
 }
 
@@ -192,7 +257,7 @@ fun estimatedTrip(result: JSONObject, start: Instant, purpose: String, classific
             settings.domStorageEnabled = false
             settings.allowFileAccess = false; settings.allowContentAccess = false
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            settings.userAgentString = settings.userAgentString + " LULS-Mileage/0.1.3 (+https://luls.lol/mileage/)"
+            settings.userAgentString = settings.userAgentString + " LULS-Mileage/0.2.0 (+https://luls.lol/mileage/)"
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                     val uri = request.url

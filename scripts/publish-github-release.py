@@ -11,7 +11,7 @@ def api(url,body=None,method=None,content_type='application/json'):
     data=body if isinstance(body,bytes) else None if body is None else json.dumps(body).encode()
     req=urllib.request.Request(url,data=data,method=method,headers={**headers,'Content-Type':content_type})
     with urllib.request.urlopen(req,timeout=180) as response:return json.load(response)
-metadata={'description':'Android mileage app with visible OpenStreetMap/GPS maps, editable GPS place names and round-trip mileage; automatic synced-business company dashboard, offline storage and FastAPI/PostgreSQL.','homepage':'https://luls.lol/mileage/'}
+metadata={'description':'Local Android and browser mileage logbook. No login or backend. OpenStreetMap, round-trip estimates and on-device PDF reimbursement reports.','homepage':'https://luls.lol/mileage/'}
 if a.public: metadata['private']=False
 repository=api(base,metadata,'PATCH')
 if a.public: assert not repository['private']

@@ -1,19 +1,13 @@
-"""Create the download QR with the project's existing report/Pillow dependencies."""
-import sys
+"""Generate the stable APK download QR with the build-tool qrcode package."""
 from pathlib import Path
 from urllib.parse import urlparse
-from PIL import Image, ImageDraw
-from reportlab.graphics.barcode.qrencoder import QRCode, QRErrorCorrectLevel
-url, output=sys.argv[1:]
-parsed=urlparse(url)
-if parsed.scheme!='https' or parsed.hostname not in ('luls.lol','github.com'): raise SystemExit('Use an approved HTTPS download URL')
-code=QRCode(version=None,errorCorrectLevel=QRErrorCorrectLevel.M);code.addData(url);code.make()
-modules=code.getModuleCount(); scale=12; margin=4
-image=Image.new('RGB',((modules+2*margin)*scale,)*2,'white');draw=ImageDraw.Draw(image)
-for row in range(modules):
-    for col in range(modules):
-        if code.isDark(row,col):
-            x=(col+margin)*scale;y=(row+margin)*scale
-            draw.rectangle((x,y,x+scale-1,y+scale-1),fill='black')
-image.save(Path(output),'PNG')
-print('QR created for '+url)
+import sys,struct,zlib
+import qrcode
+url,output=sys.argv[1:];parsed=urlparse(url)
+if parsed.scheme!='https' or parsed.hostname not in ('luls.lol','github.com'):raise SystemExit('Use an approved HTTPS URL')
+qr=qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M,border=4);qr.add_data(url);qr.make(fit=True)
+matrix=qr.get_matrix();scale=8;size=len(matrix)*scale
+raw=b''.join(b'\x00'+bytes(0 if matrix[y//scale][x//scale] else 255 for x in range(size)) for y in range(size))
+def chunk(tag,data):return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data)&0xffffffff)
+png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',size,size,8,0,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
+Path(output).write_bytes(png);print('Created QR for '+url)

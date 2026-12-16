@@ -78,9 +78,16 @@ class MainActivity : ComponentActivity() {
             } finally { file.delete() }
         }
     }
+    private val exportPdf = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        val file = pendingExport; pendingExport = null
+        if (file != null) CoroutineScope(Dispatchers.IO).launch {
+            try { if (uri != null) (contentResolver.openOutputStream(uri) ?: error("Destination unavailable")).use { output -> file.inputStream().use { it.copyTo(output) } } }
+            catch (e: Exception) { withContext(Dispatchers.Main) { android.widget.Toast.makeText(applicationContext, "PDF export failed: ${e.message}", android.widget.Toast.LENGTH_LONG).show() } }
+            finally { file.delete() }
+        }
+    }
     private val setupPrefs by lazy { getSharedPreferences("recording-setup", MODE_PRIVATE) }
     private var setupVisible by mutableStateOf(false)
-    private var showSignIn by mutableStateOf(false)
     private var permissionRevision by mutableIntStateOf(0)
     private var setupError by mutableStateOf<String?>(null)
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissionRevision++ }
@@ -114,7 +121,6 @@ class MainActivity : ComponentActivity() {
             }
             setupPrefs.edit().putBoolean("completed", true).apply()
             setupVisible = false; setupError = null
-            if (TokenVault(this).get() == null) showSignIn = true
         } catch (e: Exception) { setupError = e.message ?: "Recording could not start." }
     }
     private fun openRecordingSetup() {
@@ -126,8 +132,19 @@ class MainActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); store = Store(this)
-        AddressConsent.applyLiveAuthorization(this, store.meta("apiUrl"))
-        AutoSync.schedule(this); AutoSync.enqueue(this)
+        // Cancel jobs from older installations before opening the local library.
+        getSystemService(android.app.job.JobScheduler::class.java).apply { cancel(7201); cancel(7202) }
+        getSharedPreferences("sync-settings", MODE_PRIVATE).edit().clear().apply()
+        getSharedPreferences("sync-vault", MODE_PRIVATE).edit().clear().apply()
+        if (store.meta("localOnlyV2") != "true") {
+            store.writableDatabase.beginTransaction()
+            try {
+                store.writableDatabase.delete("outbox", null, null)
+                store.writableDatabase.delete("meta", "key LIKE 'sync%' OR key IN ('apiUrl','lastSync','cursor') OR key LIKE 'conflict:%'", null)
+                store.putMeta("localOnlyV2", "true"); store.writableDatabase.setTransactionSuccessful()
+            } finally { store.writableDatabase.endTransaction() }
+        }
+        AddressConsent.applyAuthorization(this)
         setupVisible = savedInstanceState?.getBoolean("setupVisible") ?: !setupPrefs.getBoolean("completed", false)
         savedInstanceState?.getString("pendingExport")?.let { path ->
             val file = java.io.File(path)
@@ -180,39 +197,15 @@ class MainActivity : ComponentActivity() {
         var reportFrom by remember { mutableStateOf("") }
         var reportThrough by remember { mutableStateOf("") }
         var rate by remember { mutableStateOf(store.meta("rate") ?: "0") }
-        var apiUrl by remember { mutableStateOf(store.meta("apiUrl") ?: LiveServer.API) }
-        var connected by remember { mutableStateOf(TokenVault(this).get() != null) }
-        var email by remember { mutableStateOf("") }
-        var password by remember { mutableStateOf("") }
-        var syncStatus by remember { mutableStateOf(store.meta("syncStatus") ?: "Not connected. Recording works fully offline.") }
-        var syncConflicts by remember { mutableStateOf(emptyList<Pair<String, JSONObject>>()) }
-        var syncBusy by remember { mutableStateOf(false) }
-        LaunchedEffect(connected) { if (connected && !AddressConsent.decided(this@MainActivity)) addressPrompt = true }
         val scope = rememberCoroutineScope()
         fun task(block: suspend () -> Unit) { scope.launch { try { block() } catch (e: Exception) { error = e.message ?: "Action failed" } } }
-        fun syncTask(block: suspend () -> Unit) {
-            if (syncBusy) return
-            syncBusy = true
-            scope.launch { try { block() } catch (e: Exception) { error = e.message ?: "Sync failed" } finally { syncBusy = false } }
-        }
         LaunchedEffect(Unit) {
             while (true) {
                 withContext(Dispatchers.IO) {
                     trips = store.trips(); vehicles = store.vehicles(); val s = store.state()
                     phase = s.phase.name; liveDistance = s.distanceM; recorderEnabled = store.meta("enabled") == "true"; health = store.meta("health") ?: "Recording is off. Enable only on your own device."
                     lastFix = store.meta("lastFixUtc")?.toLongOrNull()?.let { Instant.ofEpochMilli(it).toString() } ?: "No reading yet"
-                    syncStatus = store.meta("syncStatus") ?: "Sign in to sync with your dashboard."
-                    connected = TokenVault(this@MainActivity).get() != null
-                    syncConflicts = NativeSync(this@MainActivity, store).conflicts()
                 }; delay(1500)
-            }
-        }
-        LaunchedEffect(Unit) {
-            while (true) {
-                if (AutoSync.enabled(this@MainActivity)) withContext(Dispatchers.IO) {
-                    runCatching { NativeSync(this@MainActivity, store).sync() }
-                }
-                delay(30_000)
             }
         }
         val visible = trips.filter { !it.optBoolean("deleted") }
@@ -241,13 +234,7 @@ class MainActivity : ComponentActivity() {
                     "Home" -> {
                         item { Text("Your miles. Your record.", style = MaterialTheme.typography.titleLarge) }
                         item { HomeMapCard(store) { screen = "Map" } }
-                        item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(if (connected) "Signed in · ${store.meta("syncUsername") ?: "Your account"}" else "Sign in to your mileage account", style = MaterialTheme.typography.titleLarge)
-                            Text(if (connected) syncStatus else "Sync your records to your dashboard. Business drives are shared automatically with your company.")
-                            if (!connected) Button(onClick = { error = null; showSignIn = true }) { Text("Sign in") }
-                            else Button(enabled = !syncBusy, onClick = { syncTask { withContext(Dispatchers.IO) { NativeSync(this@MainActivity, store).sync() } } }) { Text("Sync now") }
-                            TextButton(onClick = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LiveServer.DASHBOARD))) }) { Text("Open web dashboard") }
-                        } } }
+                        item { Text("Saved on this device · No account needed. Export a PDF from Reports to request reimbursement.") }
 
                         val month = YearMonth.now()
                         val monthTrips = visible.filter { YearMonth.from(Instant.parse(it.getString("started_at")).atZone(ZoneId.systemDefault())) == month }
@@ -269,19 +256,19 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         } } }
-                        item { Button(onClick = { if (connected) showPlanner = true else showSignIn = true }) { Text("Calculate road mileage") }; Button(onClick = { editor = null; showEditor = true }) { Text("Add missed drive") }; Text("Review queue", style = MaterialTheme.typography.titleLarge) }
+                        item { Button(onClick = { showPlanner = true }) { Text("Calculate road mileage") }; Button(onClick = { editor = null; showEditor = true }) { Text("Add missed drive") }; Text("Review queue", style = MaterialTheme.typography.titleLarge) }
                         items(visible.filter { it.getString("classification") == "unclassified" }.take(20), key = { it.getString("id") }) { trip ->
                             TripCard(trip, { editor = trip; showEditor = true }, { classify(trip, it) })
                         }
                         if (visible.none { it.getString("classification") == "unclassified" }) item { Text("All caught up. New drives will appear here.") }
                     }
                     "Map" -> {
-                        item { DriveMap(store, visible, requestPermission = { requestSetupPermission("location") }, calculate = { if (connected) showPlanner = true else showSignIn = true }, edit = { editor = it; showEditor = true }) }
+                        item { DriveMap(store, visible, requestPermission = { requestSetupPermission("location") }, calculate = { showPlanner = true }, edit = { editor = it; showEditor = true }) }
                     }
                     "Drives" -> {
                         item { OutlinedTextField(query, { query = it }, label = { Text("Search places, purpose, notes") }, modifier = Modifier.fillMaxWidth())
                             Row(Modifier.horizontalScroll(rememberScrollState())) { for (f in listOf("all", "business", "personal", "unclassified")) TextButton(onClick = { filter = f }) { Text(f.replaceFirstChar { it.uppercase() }) } }
-                            Button(onClick = { if (connected) showPlanner = true else showSignIn = true }) { Text("Calculate road mileage") }
+                            Button(onClick = { showPlanner = true }) { Text("Calculate road mileage") }
                             Button(onClick = { editor = null; showEditor = true }) { Text("Add drive") }
                         }
                         val result = visible.filter { (filter == "all" || it.getString("classification") == filter) && (query.isBlank() || listOf("origin", "destination", "purpose", "notes").any { key -> it.optString(key).contains(query, true) }) }
@@ -295,11 +282,13 @@ class MainActivity : ComponentActivity() {
                             if (!reportValid) Text("Enter valid dates with the end on or after the start.", color = MaterialTheme.colorScheme.error)
                             Text("Business: %.2f mi across %d drives".format(business.sumOf(::distance) / 1609.344, business.size))
                             val cents = business.sumOf(LocalReports::minor)
+                            Text("Mileage reimbursement: $%.2f".format(business.sumOf(LocalReports::mileageMinor) / 100.0))
+                            Text("Parking: $%.2f · Tolls: $%.2f".format(business.sumOf { it.optLong("parking_minor") } / 100.0, business.sumOf { it.optLong("tolls_minor") } / 100.0))
                             Text("Reimbursement estimate: $%.2f".format(cents / 100.0)); Text("Custom employer rates only. Classification does not establish tax eligibility.")
                             Button(enabled = reportValid && business.isNotEmpty(), onClick = { task { withContext(Dispatchers.IO) { prepareExport(store.csv(business).toByteArray()) }; exportFile.launch("luls-mileage-business.csv") } }) { Text("Export business CSV") }
                             OutlinedButton(enabled = reportValid && business.isNotEmpty(), onClick = { task {
                                 withContext(Dispatchers.IO) { prepareExport(LocalReports.pdf(business, "${reportFrom.ifBlank { "Start of history" }} through ${reportThrough.ifBlank { "latest" }} · ${ZoneId.systemDefault()}")) }
-                                exportFile.launch("luls-mileage-business.pdf")
+                                exportPdf.launch("luls-mileage-business.pdf")
                             } }) { Text("Export business PDF") }
                             OutlinedButton(onClick = { task { withContext(Dispatchers.IO) { prepareExport(store.backup().toByteArray()) }; exportFile.launch("luls-mileage-backup.json") } }) { Text("Export JSON backup") }
                             OutlinedButton(onClick = { importBackup.launch(arrayOf("application/json", "application/octet-stream")) }) { Text("Restore JSON backup") }
@@ -336,25 +325,8 @@ class MainActivity : ComponentActivity() {
                         item { Text("Employer reimbursement", style = MaterialTheme.typography.titleLarge)
                             OutlinedTextField(rate, { rate = it }, label = { Text("USD per mile for future trips") })
                             Button(onClick = { task { val value = BigDecimal(rate); require(value >= BigDecimal.ZERO && value <= BigDecimal("100") && value.scale() <= 4) { "Enter a rate between 0 and 100 with up to four decimal places." }; store.putMeta("rate", value.toPlainString()) } }) { Text("Save rate") }
-                            Text("LULS Mileage 0.1.3 · Local recordings work without an account.")
+                            Text("LULS Mileage 0.2.0 · No login or server. Keep a JSON backup of your drives.")
                         }
-                        item { Text("Account synchronization", style = MaterialTheme.typography.titleLarge)
-                            Button(onClick = { error = null; showSignIn = true }) { Text(if (connected) "Sign in again" else "Sign in") }
-                            Text(syncStatus)
-                            Text("Connect the mileage owner's account. Sync sends the history you select and its GPS routes to your server. Your company receives business drive details automatically when synced. Personal drives, private notes and GPS routes stay private. Automatic sync is optional on the sign-in screen. Otherwise, tap Sync now.")
-                            OutlinedTextField(apiUrl, { apiUrl = it }, label = { Text("HTTPS API URL ending in /api/v1") }, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(email, { email = it }, label = { Text("Username or email") }, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(password, { password = it }, label = { Text("Password (not saved)") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                            Button(enabled = !syncBusy, onClick = { syncTask { withContext(Dispatchers.IO) { NativeSync(this@MainActivity, store).connect(apiUrl, email, password, true) }; password = "" } }) { Text("Connect · upload existing history") }
-                            OutlinedButton(enabled = !syncBusy, onClick = { syncTask { withContext(Dispatchers.IO) { NativeSync(this@MainActivity, store).connect(apiUrl, email, password, false) }; password = "" } }) { Text("Connect · future drives only") }
-                            Button(enabled = !syncBusy, onClick = { syncTask { withContext(Dispatchers.IO) { NativeSync(this@MainActivity, store).sync() } } }) { Text("Sync now") }
-                            TextButton(enabled = !syncBusy, onClick = { syncTask { withContext(Dispatchers.IO) { NativeSync(this@MainActivity, store).disconnect() } } }) { Text("Disconnect on this device") }
-                        }
-                        items(syncConflicts, key = { it.first }) { (key, _) -> Card { Column(Modifier.padding(12.dp)) {
-                            Text("Sync conflict: ${key.removePrefix("conflict:")}")
-                            TextButton(enabled = !syncBusy, onClick = { syncTask { withContext(Dispatchers.IO) { NativeSync(this@MainActivity, store).resolve(key, true) } } }) { Text("Keep device edit") }
-                            TextButton(enabled = !syncBusy, onClick = { syncTask { withContext(Dispatchers.IO) { NativeSync(this@MainActivity, store).resolve(key, false) } } }) { Text("Use server version") }
-                        } } }
                         if (trips.any { it.optBoolean("deleted") }) {
                             item { Text("Recently deleted", style = MaterialTheme.typography.titleLarge) }
                             items(trips.filter { it.optBoolean("deleted") }) { t -> TextButton(onClick = { task { store.updateTrip(t.getString("id"), JSONObject().put("deleted", false)) } }) { Text("Restore ${t.getString("started_at")}") } }
@@ -364,18 +336,11 @@ class MainActivity : ComponentActivity() {
                 item { Spacer(Modifier.height(20.dp)) }
             }
         }
-        if (showSignIn) SignInDialog(syncBusy, error, { showSignIn = false; error = null }) { username, secret, history, automatic ->
-            syncTask {
-                withContext(Dispatchers.IO) { NativeSync(this@MainActivity, store).connect(LiveServer.API, username, secret, history) }
-                if (automatic) AutoSync.enable(this@MainActivity) else AutoSync.disable(this@MainActivity)
-                connected = true; showSignIn = false; error = null
-            }
-        }
         backupPreview?.let { data -> AlertDialog(onDismissRequest = { backupPreview = null }, title = { Text("Restore local backup?") }, text = {
-            Text("${data.getJSONArray("trips").length()} drives and ${data.getJSONArray("vehicles").length()} vehicles in this file, including any personal history and GPS routes. Missing records will be added. Existing drives and vehicles are retained. Account credentials and recorder state stay on this device. Import limit: 64 MiB per file.")
+            Text("${data.getJSONArray("trips").length()} drives and ${data.getJSONArray("vehicles").length()} vehicles in this file, including any personal history and GPS routes. Missing records will be added. Existing drives and vehicles are retained. Recorder state stays on this device. Import limit: 64 MiB per file.")
         }, confirmButton = { TextButton(onClick = { backupPreview = null; task { withContext(Dispatchers.IO) { store.restoreBackup(data) } } }) { Text("Restore missing records") } },
             dismissButton = { TextButton(onClick = { backupPreview = null }) { Text("Cancel") } }) }
-        if (addressPrompt && !showSignIn) AlertDialog(onDismissRequest = { AddressConsent.set(this@MainActivity, false); addressPrompt = false }, title = { Text("Automatic GPS place names") }, text = { Text("Fill departure and destination names automatically after drives. Only each drive's GPS start and end coordinates are sent to Photon / komoot, an OpenStreetMap address service. The service may log them. Full routes and private notes are not sent. You can edit names or turn this off in Settings.") }, confirmButton = { Button(onClick = { AddressConsent.set(this@MainActivity, true); addressPrompt = false; permissionRevision++ }) { Text("Enable GPS place names") } }, dismissButton = { TextButton(onClick = { AddressConsent.set(this@MainActivity, false); addressPrompt = false }) { Text("Not now") } })
+        if (addressPrompt) AlertDialog(onDismissRequest = { AddressConsent.set(this@MainActivity, false); addressPrompt = false }, title = { Text("Automatic GPS place names") }, text = { Text("Fill departure and destination names automatically after drives. Only each drive's GPS start and end coordinates are sent to Photon / komoot, an OpenStreetMap address service. The service may log them. Full routes and private notes are not sent. You can edit names or turn this off in Settings.") }, confirmButton = { Button(onClick = { AddressConsent.set(this@MainActivity, true); addressPrompt = false; permissionRevision++ }) { Text("Enable GPS place names") } }, dismissButton = { TextButton(onClick = { AddressConsent.set(this@MainActivity, false); addressPrompt = false }) { Text("Not now") } })
         if (showPlanner) RoutePlanner(store, vehicles, close = { showPlanner = false }, save = { showPlanner = false })
         if (showEditor) DriveDetails(store, editor, vehicles, close = { showEditor = false }) { t -> task {
             withContext(Dispatchers.IO) { store.saveTrip(t) }; showEditor = false

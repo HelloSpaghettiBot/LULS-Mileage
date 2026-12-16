@@ -118,11 +118,6 @@ class Store(context: Context) : SQLiteOpenHelper(context.applicationContext, "mi
             })
         }
         writableDatabase.insertWithOnConflict("trips", null, ContentValues().apply { put("id", id); put("payload", trip.toString()) }, SQLiteDatabase.CONFLICT_REPLACE)
-        writableDatabase.insertWithOnConflict("outbox", null, ContentValues().apply {
-            put("resource_id", id); put("operation_id", UUID.randomUUID().toString()); put("base_revision", trip.optInt("server_revision"))
-            put("payload", trip.toString())
-        }, SQLiteDatabase.CONFLICT_REPLACE)
-        AutoSync.enqueue(appContext)
     }
     fun updateTrip(id: String, patch: JSONObject) = transaction {
         if (patch.has("deleted") && !patch.getBoolean("deleted")) {
@@ -147,7 +142,6 @@ class Store(context: Context) : SQLiteOpenHelper(context.applicationContext, "mi
         writableDatabase.insertWithOnConflict("vehicles", null, ContentValues().apply {
             put("id", vehicle.getString("id")); put("payload", vehicle.toString())
         }, SQLiteDatabase.CONFLICT_REPLACE)
-        AutoSync.enqueue(appContext)
     }
     fun restoreBackup(input: JSONObject): Triple<Int, Int, Int> {
         val data = Backups.validate(input)

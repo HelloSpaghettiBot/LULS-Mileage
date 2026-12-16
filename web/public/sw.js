@@ -1,8 +1,9 @@
 const ROOT = new URL(self.registration.scope).pathname;
-const VERSION = 'luls-mileage-shell-v5-' + ROOT;
+const VERSION = 'luls-mileage-shell-v6-local-' + ROOT;
 const asset = name => ROOT + name;
 const publicFiles = ['icon.svg','icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest','maps/route-map.html','maps/route-map.css','maps/route-map.js','maps/leaflet.js','maps/leaflet.css'].map(asset);
 self.addEventListener('install', event => event.waitUntil((async () => {
+  await self.skipWaiting();
   const response = await fetch(ROOT); const html = await response.text();
   const assets = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]).filter(path => path.startsWith(asset('assets/')));
   const cache = await caches.open(VERSION); await cache.addAll([...new Set([ROOT,...publicFiles,...assets])]);

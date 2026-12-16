@@ -32,6 +32,11 @@ export function decimal(value:unknown, maximum=100_000_000):string {
   const text=String(value).trim(); fraction(text);
   if(Number(text)>maximum) throw Error(`Value must be at most ${maximum}.`);return text;
 }
+export function milesToMeters(value:unknown):string {
+  const text=decimal(value,62137.119),[n,d]=fraction(text);
+  const micros=(n*1609344000n*2n+d)/(d*2n),whole=micros/1000000n,part=(micros%1000000n).toString().padStart(6,'0').replace(/0+$/,'');
+  return whole.toString()+(part?'.'+part:'');
+}
 export function newTrip():Trip {
   const now=new Date().toISOString();return {id:crypto.randomUUID(),source:'manual',started_at:now,ended_at:now,
     timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,origin:'',destination:'',measured_m:'0',estimated_m:'0',

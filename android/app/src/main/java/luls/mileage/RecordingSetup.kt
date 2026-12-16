@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
             verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text("LULS Mileage", style = MaterialTheme.typography.titleMedium)
             Text("Let’s set up your mileage log", style = MaterialTheme.typography.headlineLarge)
-            Text("Allow the permissions you want, then start recording. Your drives stay on this phone unless you choose to share or sync them.")
+            Text("Allow the permissions you want, then start recording. Your drives stay on this phone. Export a PDF when you want to share a report.")
             LinearProgressIndicator(progress = { (number + 1) / 5f }, modifier = Modifier.fillMaxWidth())
             Text("Step ${number + 1} of 5", style = MaterialTheme.typography.labelLarge)
             Card(Modifier.fillMaxWidth()) {

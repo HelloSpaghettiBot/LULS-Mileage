@@ -1,0 +1,31 @@
+{
+  "version": "0.2.0",
+  "date": "2026-12-15",
+  "build_host": "403 VPS",
+  "cpu_quota": "100%",
+  "memory_limit": "2500M",
+  "android_core_tests": 19,
+  "android_lint_errors": 0,
+  "android_lint_warnings": [
+    "ClickableViewAccessibility",
+    "DataExtractionRules",
+    "GradleDependency",
+    "ObsoleteLintCustomCheck",
+    "OldTargetApi",
+    "UseKtx"
+  ],
+  "web_unit_tests": 11,
+  "browser_workflows": 3,
+  "android_runtime": {
+    "status": "not run; owner requested immediate publication",
+    "tests_passed": null
+  },
+  "upgrade_certificate_matches": true,
+  "apk_sha256": "8cdb2d3f46b433a67d668a97956a927c55157f2b219cc2a68609e13e2a19dd13",
+  "apk_bytes": 30603518,
+  "accounts": false,
+  "private_backend": false,
+  "physical_devices_tested": [],
+  "field_accuracy": null,
+  "battery_validation": null
+}

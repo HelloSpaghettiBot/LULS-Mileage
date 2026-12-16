@@ -8,13 +8,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
-/** The live pilot owner approved Photon endpoint lookup; other servers require phone opt-in. */
+/** The owner approved endpoint lookup; preserve any explicit Settings opt-out. */
 object AddressConsent {
-    fun applyLiveAuthorization(context:Context,apiUrl:String?){
-        if(apiUrl?.trimEnd('/')!=LiveServer.API||TokenVault(context).get()==null)return
-        val preferences=context.getSharedPreferences("address-settings",Context.MODE_PRIVATE)
-        // Preserve an explicit Settings choice, including a previous opt-out.
-        if(!preferences.contains("enabled"))set(context,true)
+    fun applyAuthorization(context:Context){
+        if(!decided(context))set(context,true)
     }
     fun enabled(context:Context)=context.getSharedPreferences("address-settings",Context.MODE_PRIVATE).getBoolean("enabled",false)
     fun decided(context:Context)=context.getSharedPreferences("address-settings",Context.MODE_PRIVATE).contains("enabled")
@@ -23,7 +20,7 @@ object AddressConsent {
 class AutoAddresses(private val context:Context,private val store:Store){
     companion object{private val lock=ReentrantLock()}
     fun fillTrip(id:String,force:Boolean=false)=lock.withLock{
-        if(!AddressConsent.enabled(context)||TokenVault(context).get()==null)return@withLock
+        if(!AddressConsent.enabled(context))return@withLock
         val trip=store.trips().firstOrNull{it.getString("id")==id&&!it.optBoolean("deleted")}?:return@withLock
         if(trip.optString("origin").isNotBlank()&&trip.optString("destination").isNotBlank())return@withLock
         val last=store.meta("addressAttempt:$id")?.toLongOrNull()?:0
@@ -41,7 +38,7 @@ class AutoAddresses(private val context:Context,private val store:Store){
         store.fillMissingLabels(id,origin,destination)
     }
     fun fillMissing(maximum:Int=2){
-        if(!AddressConsent.enabled(context)||TokenVault(context).get()==null)return
+        if(!AddressConsent.enabled(context))return
         for(trip in store.trips().filter{!it.optBoolean("deleted")&&(it.optString("origin").isBlank()||it.optString("destination").isBlank())&&it.optString("source") in setOf("automatic_android","manual_android_gps")}.take(maximum))fillTrip(trip.getString("id"))
     }
 }

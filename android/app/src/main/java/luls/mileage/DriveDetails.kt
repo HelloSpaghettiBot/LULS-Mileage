@@ -29,6 +29,9 @@ import java.util.UUID
  var purpose by remember{mutableStateOf(existing?.optString("purpose")?:"")};var notes by remember{mutableStateOf(existing?.optString("notes")?:"")}
  var start by remember{mutableStateOf(existing?.getString("started_at")?.let(Instant::parse)?.atZone(zone)?:ZonedDateTime.now(zone))}
  var miles by remember{mutableStateOf(existing?.let{tripDistance(it).toBigDecimal().divide(BigDecimal("1609.344"),3,RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()}?:"")}
+ var rate by remember{mutableStateOf(existing?.optString("rate")?:store.meta("rate")?:"0")}
+ var parking by remember{mutableStateOf(BigDecimal.valueOf(existing?.optLong("parking_minor")?:0,2).toPlainString())}
+ var tolls by remember{mutableStateOf(BigDecimal.valueOf(existing?.optLong("tolls_minor")?:0,2).toPlainString())}
  var distanceEdited by remember{mutableStateOf(false)};var classification by remember{mutableStateOf(existing?.optString("classification")?:"unclassified")}
  var vehicle by remember{mutableStateOf(existing?.optString("vehicle_id")?:vehicles.filter{!it.optBoolean("archived")&&!it.optBoolean("deleted")}.singleOrNull()?.getString("id")?:"")}
  var vehicleMenu by remember{mutableStateOf(false)};var advanced by remember{mutableStateOf(false)};var deleting by remember{mutableStateOf(false)}
@@ -57,22 +60,31 @@ import java.util.UUID
     if(existing!=null)Text("GPS/original: %.2f mi · original measurements are preserved".format(existing.getString("measured_m").toDouble()/1609.344),style=MaterialTheme.typography.bodySmall)
     Text("Drive type",style=MaterialTheme.typography.titleMedium)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=classification=="business",onClick={classification="business"},label={Text("Business")});FilterChip(selected=classification=="personal",onClick={classification="personal"},label={Text("Personal")});FilterChip(selected=classification=="unclassified",onClick={classification="unclassified"},label={Text("Review")})}
-    Text("Business drives are shared with your company when you sync. Personal drives stay private.",style=MaterialTheme.typography.bodySmall)
+    Text("Business drives are included in your PDF reports. Personal drives stay out of reports.",style=MaterialTheme.typography.bodySmall)
     OutlinedTextField(purpose,{purpose=it.take(200)},label={Text("Purpose · optional")},modifier=Modifier.fillMaxWidth())
     Box{OutlinedButton(onClick={vehicleMenu=true},modifier=Modifier.fillMaxWidth()){Text("Vehicle · "+(vehicles.firstOrNull{it.getString("id")==vehicle}?.getString("name")?:"Unassigned"))};DropdownMenu(expanded=vehicleMenu,onDismissRequest={vehicleMenu=false}){DropdownMenuItem(text={Text("Unassigned")},onClick={vehicle="";vehicleMenu=false});for(v in vehicles.filter{!it.optBoolean("archived")||it.getString("id")==vehicle})DropdownMenuItem(text={Text(v.getString("name"))},onClick={vehicle=v.getString("id");vehicleMenu=false})}}
+    OutlinedTextField(rate,{rate=it},label={Text("USD per mile")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,modifier=Modifier.fillMaxWidth())
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     OutlinedTextField(parking,{parking=it},label={Text("Parking · USD")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,modifier=Modifier.weight(1f))
+     OutlinedTextField(tolls,{tolls=it},label={Text("Tolls · USD")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,modifier=Modifier.weight(1f))
+    }
     TextButton(onClick={advanced=!advanced}){Text(if(advanced)"Hide private notes" else "Private notes")}
-    if(advanced)OutlinedTextField(notes,{notes=it.take(5000)},label={Text("Private notes · never shared with company")},modifier=Modifier.fillMaxWidth(),minLines=3)
+    if(advanced)OutlinedTextField(notes,{notes=it.take(5000)},label={Text("Private notes · excluded from PDF")},modifier=Modifier.fillMaxWidth(),minLines=3)
     if(existing!=null)TextButton(onClick={deleting=true}){Text("Delete drive",color=MaterialTheme.colorScheme.error)}
     error?.let{Text(it,color=MaterialTheme.colorScheme.error)};Spacer(Modifier.height(12.dp))
    }
    Button(modifier=Modifier.fillMaxWidth().padding(18.dp),onClick={try{
+    val savedRate=BigDecimal(rate);require(savedRate>=BigDecimal.ZERO&&savedRate<=BigDecimal("100")&&savedRate.scale()<=4){"Enter USD/mile from 0 to 100 with up to four decimal places."}
+    fun cents(value:String):Long{val n=BigDecimal(value);require(n>=BigDecimal.ZERO&&n<=BigDecimal("1000000")&&n.scale()<=2){"Expenses must be from 0 to 1000000 USD with up to two decimal places."};return n.movePointRight(2).longValueExact()}
+    val parkingCents=cents(parking);val tollCents=cents(tolls)
     val started=start.toInstant();val t=existing?.let{JSONObject(it.toString())}?:JSONObject().put("id",UUID.randomUUID().toString()).put("source","manual").put("measured_m","0").put("estimated_m","0").put("timezone",zone.id).put("rate",store.meta("rate")?:"0").put("deleted",false).put("server_revision",0)
     if(existing==null||distanceEdited){val n=BigDecimal(miles);require(n>=BigDecimal.ZERO&&n<=BigDecimal("62137.119")){"Enter a valid distance in miles."};t.put("corrected_m",n.multiply(BigDecimal("1609.344")).setScale(6,RoundingMode.HALF_UP).stripTrailingZeros().toPlainString())}
     val duration=existing?.let{Duration.between(Instant.parse(it.getString("started_at")),Instant.parse(it.getString("ended_at")))}?:Duration.ZERO
+    t.put("rate",savedRate.toPlainString()).put("parking_minor",parkingCents).put("tolls_minor",tollCents)
     t.put("started_at",started.toString()).put("ended_at",started.plus(duration).toString()).put("origin",origin).put("destination",destination).put("classification",classification).put("provenance","user").put("purpose",purpose).put("notes",notes).put("version",(existing?.optInt("version")?:0)+1)
     t.remove("vehicle_id");if(vehicle.isNotBlank())t.put("vehicle_id",vehicle);save(t)
    }catch(e:Exception){error=e.message?:"Check your drive details."}}){Text("Save drive")}
   }}
  }
- if(deleting&&existing!=null)AlertDialog(onDismissRequest={deleting=false},title={Text("Delete this drive?")},text={Text("It will be removed from the current company list after syncing. You can restore it from Settings.")},confirmButton={TextButton(onClick={save(JSONObject(existing.toString()).put("deleted",true).put("version",existing.optInt("version")+1));deleting=false}){Text("Delete")}},dismissButton={TextButton(onClick={deleting=false}){Text("Cancel")}})
+ if(deleting&&existing!=null)AlertDialog(onDismissRequest={deleting=false},title={Text("Delete this drive?")},text={Text("It will be excluded from reports. You can restore it from Settings.")},confirmButton={TextButton(onClick={save(JSONObject(existing.toString()).put("deleted",true).put("version",existing.optInt("version")+1));deleting=false}){Text("Delete")}},dismissButton={TextButton(onClick={deleting=false}){Text("Cancel")}})
 }
